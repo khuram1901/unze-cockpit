@@ -102,7 +102,10 @@ export async function GET(request: NextRequest) {
   // ── summary: KPI cards + alerts ───────────────────────────────────────────
   if (type === "summary") {
     const [summaryRes, maintCatRes] = await Promise.all([
-      sb.rpc("get_generator_summary"),
+      sb.rpc("get_generator_summary", {
+        p_date_from: searchParams.get("date_from") || null,
+        p_date_to:   searchParams.get("date_to")   || null,
+      }),
       sb.rpc("get_generator_maintenance_by_category", {
         p_date_from: searchParams.get("date_from") || null,
         p_date_to:   searchParams.get("date_to")   || null,

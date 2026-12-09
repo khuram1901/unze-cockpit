@@ -1184,11 +1184,12 @@ export default function AdminDataPage() {
             return rows.length === 0 ? (
               <p style={{ color: COLOURS.SLATE, fontSize: "13px" }}>No generators found.</p>
             ) : (
+              <div style={{ maxHeight: "340px", overflowY: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr>
                     {["Generator","Last Refuel","Last Service","Days Since Refuel","Days Since Service","Total Litres","Avg L/hr"].map(h =>
-                      <th key={h} style={TH}>{h}</th>)}
+                      <th key={h} style={{ ...TH, position: "sticky", top: 0, zIndex: 1, background: COLOURS.CARD }}>{h}</th>)}
                   </tr>
                 </thead>
                 <tbody>
@@ -1208,6 +1209,7 @@ export default function AdminDataPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             );
           })()}
         </div>
