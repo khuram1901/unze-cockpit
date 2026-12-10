@@ -1,0 +1,8 @@
+-- 305d — Opening balances fixed + 40 ft added to get_plant_kpis. ALREADY APPLIED LIVE.
+-- (1) MEPCO latest opening row: bal_40 0 -> 33 (33 x 40ft allocated to PO 406-14 but missing from plant opening).
+-- (2) FIEDMC: new opening_balances row (31/36/45/meter/40 = 432/1758/1122/0/0, as_of today, set_by
+--     'system reconciliation 10/12/2026 (approved by Khuram)') computed from get_stock_summary in-stock sums.
+-- (3) get_plant_kpis(date,date,date) recreated with extra columns opening_good_40, produced_40, dispatched_40.
+--     Full current definition: select pg_get_functiondef('public.get_plant_kpis(date,date,date)'::regprocedure);
+-- Grants: revoked from public/anon; granted to authenticated + service_role.
+-- Rollback for (1)/(2): backup_20261210_opening_balances.

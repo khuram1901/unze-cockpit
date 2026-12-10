@@ -35,8 +35,11 @@ type PlantKpiRow = {
   on_date_broken_31: number; on_date_broken_36: number; on_date_broken_45: number;
   mtd_produced: number; mtd_dispatched: number; mtd_broken: number;
   entered_on_date: boolean;
+  // 40ft stock (added 10/12/2026 so the dashboard matches the Stock page)
+  opening_good_40: number; produced_40: number; dispatched_40: number;
 };
-type SizeTotals = { s31: number; s36: number; s45: number };
+// s40 / meter are only filled for good stock; the daily KPI totals leave them out.
+type SizeTotals = { s31: number; s36: number; s45: number; s40?: number; meter?: number };
 
 type MonthlyTarget = {
   id: string;
@@ -127,8 +130,8 @@ type Task = {
 
 type StockLetter = {
   id: string; letter_number: string; contractor_name: string;
-  qty_31: number; qty_36: number; qty_45: number; qty_meter: number;
-  remaining_31: number; remaining_36: number; remaining_45: number; remaining_meter: number;
+  qty_31: number; qty_36: number; qty_40: number; qty_45: number; qty_meter: number;
+  remaining_31: number; remaining_36: number; remaining_40: number; remaining_45: number; remaining_meter: number;
   expiry_date: string | null;
 };
 type StockContractor = {
@@ -138,12 +141,12 @@ type StockContractor = {
 type StockPO = {
   po: {
     id: string; customer_name: string; po_number: string; po_label: string;
-    ordered_31: number; ordered_36: number; ordered_45: number; ordered_meter: number;
+    ordered_31: number; ordered_36: number; ordered_40: number; ordered_45: number; ordered_meter: number;
     status: string; is_system_unallocated: boolean;
   };
-  produced_31: number; produced_36: number; produced_45: number; produced_meter: number;
-  dispatched_31: number; dispatched_36: number; dispatched_45: number; dispatched_meter: number;
-  in_stock_31: number; in_stock_36: number; in_stock_45: number; in_stock_meter: number;
+  produced_31: number; produced_36: number; produced_40: number; produced_45: number; produced_meter: number;
+  dispatched_31: number; dispatched_36: number; dispatched_40: number; dispatched_45: number; dispatched_meter: number;
+  in_stock_31: number; in_stock_36: number; in_stock_40: number; in_stock_45: number; in_stock_meter: number;
   fulfillment_pct: number;
   contractors: StockContractor[];
 };
@@ -152,7 +155,7 @@ type PlantStock = { plant_id: string; plant_name: string; items: StockPO[] };
 const today = new Date().toISOString().slice(0, 10);
 
 function total(t: SizeTotals) {
-  return t.s31 + t.s36 + t.s45;
+  return t.s31 + t.s36 + t.s45 + (t.s40 || 0) + (t.meter || 0);
 }
 function targetTotal(t?: MonthlyTarget) {
   if (!t) return 0;
@@ -352,6 +355,8 @@ export default function DashboardView() {
         s31: r.opening_good_31 + r.produced_31 - r.broken_31 - r.dispatched_31,
         s36: r.opening_good_36 + r.produced_36 - r.broken_36 - r.dispatched_36,
         s45: r.opening_good_45 + r.produced_45 - r.broken_45 - r.dispatched_45,
+        s40: (r.opening_good_40 || 0) + (r.produced_40 || 0) - (r.dispatched_40 || 0),
+        meter: r.opening_good_meter + r.produced_meter - r.dispatched_meter,
       };
       const closingBrokenStock: SizeTotals = {
         s31: r.opening_broken_31 + r.broken_31 - r.scrap_31,
@@ -427,29 +432,36 @@ export default function DashboardView() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token;
-      const res = await fetch("/api/stock/summary", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await res.json();
-      const summary = json.summary || [];
+      // The API needs a plantId, so ask once per plant (only the plants this user can see).
+      const plantIds = summaries.map((s) => s.plant.id);
+      const perPlant = await Promise.all(
+        plantIds.map(async (id) => {
+          const res = await fetch(`/api/stock/summary?plantId=${encodeURIComponent(id)}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const j = await res.json();
+          return (j.summary || []) as unknown[];
+        })
+      );
+      const summary = perPlant.flat();
 
       type ApiEntry = {
         po: {
           id: string; plant_id: string; plant_name: string;
           customer_name: string; po_number: string; po_label: string;
-          ordered_31: number; ordered_36: number; ordered_45: number; ordered_meter: number;
+          ordered_31: number; ordered_36: number; ordered_40: number; ordered_45: number; ordered_meter: number;
           status: string; is_system_unallocated: boolean;
-          produced_31: number; produced_36: number; produced_45: number; produced_meter: number;
-          dispatched_31: number; dispatched_36: number; dispatched_45: number; dispatched_meter: number;
-          in_stock_31: number; in_stock_36: number; in_stock_45: number; in_stock_meter: number;
+          produced_31: number; produced_36: number; produced_40: number; produced_45: number; produced_meter: number;
+          dispatched_31: number; dispatched_36: number; dispatched_40: number; dispatched_45: number; dispatched_meter: number;
+          in_stock_31: number; in_stock_36: number; in_stock_40: number; in_stock_45: number; in_stock_meter: number;
           fulfillment_pct: number;
         };
         contractors: {
           contractor_id: string; contractor_name: string;
           letters: {
             id: string; letter_number: string; contractor_name: string;
-            qty_31: number; qty_36: number; qty_45: number; qty_meter: number;
-            remaining_31: number; remaining_36: number; remaining_45: number; remaining_meter: number;
+            qty_31: number; qty_36: number; qty_40: number; qty_45: number; qty_meter: number;
+            remaining_31: number; remaining_36: number; remaining_40: number; remaining_45: number; remaining_meter: number;
             expiry_date: string | null;
           }[];
         }[];
@@ -469,6 +481,7 @@ export default function DashboardView() {
             po_label: entry.po.po_label,
             ordered_31: entry.po.ordered_31,
             ordered_36: entry.po.ordered_36,
+            ordered_40: entry.po.ordered_40,
             ordered_45: entry.po.ordered_45,
             ordered_meter: entry.po.ordered_meter,
             status: entry.po.status,
@@ -476,14 +489,17 @@ export default function DashboardView() {
           },
           produced_31: entry.po.produced_31,
           produced_36: entry.po.produced_36,
+          produced_40: entry.po.produced_40,
           produced_45: entry.po.produced_45,
           produced_meter: entry.po.produced_meter,
           dispatched_31: entry.po.dispatched_31,
           dispatched_36: entry.po.dispatched_36,
+          dispatched_40: entry.po.dispatched_40,
           dispatched_45: entry.po.dispatched_45,
           dispatched_meter: entry.po.dispatched_meter,
           in_stock_31: entry.po.in_stock_31,
           in_stock_36: entry.po.in_stock_36,
+          in_stock_40: entry.po.in_stock_40,
           in_stock_45: entry.po.in_stock_45,
           in_stock_meter: entry.po.in_stock_meter,
           fulfillment_pct: entry.po.fulfillment_pct ?? 0,
@@ -496,10 +512,12 @@ export default function DashboardView() {
               contractor_name: l.contractor_name,
               qty_31: l.qty_31,
               qty_36: l.qty_36,
+              qty_40: l.qty_40,
               qty_45: l.qty_45,
               qty_meter: l.qty_meter,
               remaining_31: l.remaining_31,
               remaining_36: l.remaining_36,
+              remaining_40: l.remaining_40,
               remaining_45: l.remaining_45,
               remaining_meter: l.remaining_meter,
               expiry_date: l.expiry_date || null,
@@ -513,9 +531,9 @@ export default function DashboardView() {
     } finally {
       setStockLoading(false);
     }
-  }, []);
+  }, [summaries]);
 
-  useEffect(() => { loadStock(); }, [loadStock]);
+  useEffect(() => { if (summaries.length > 0) loadStock(); }, [loadStock, summaries]);
 
   if (loading) return <p style={{ color: SLATE, fontFamily: "var(--font-sans, Inter, sans-serif)", fontSize: "14px" }}>Loading dashboard…</p>;
 
@@ -819,10 +837,10 @@ export default function DashboardView() {
             <div key={ps.plant_id} style={{ marginBottom: "12px" }}>
               <div style={{ ...kickerStyle, marginBottom: "6px" }}>{ps.plant_name}</div>
               {visibleItems.map((item) => {
-                const ordered = item.po.ordered_31 + item.po.ordered_36 + item.po.ordered_45 + item.po.ordered_meter;
-                const produced = item.produced_31 + item.produced_36 + item.produced_45 + item.produced_meter;
-                const dispatched = item.dispatched_31 + item.dispatched_36 + item.dispatched_45 + item.dispatched_meter;
-                const inStock = item.in_stock_31 + item.in_stock_36 + item.in_stock_45 + item.in_stock_meter;
+                const ordered = item.po.ordered_31 + item.po.ordered_36 + (item.po.ordered_40 || 0) + item.po.ordered_45 + item.po.ordered_meter;
+                const produced = item.produced_31 + item.produced_36 + (item.produced_40 || 0) + item.produced_45 + item.produced_meter;
+                const dispatched = item.dispatched_31 + item.dispatched_36 + (item.dispatched_40 || 0) + item.dispatched_45 + item.dispatched_meter;
+                const inStock = item.in_stock_31 + item.in_stock_36 + (item.in_stock_40 || 0) + item.in_stock_45 + item.in_stock_meter;
                 const pct = item.fulfillment_pct;
                 const isClosed = item.po.status === "Closed";
                 const isExpanded = expandedPOs.has(item.po.id);
@@ -830,8 +848,8 @@ export default function DashboardView() {
 
                 const allLetters = item.contractors.flatMap(c => c.letters);
                 const nearlyExhausted = allLetters.filter(l => {
-                  const auth = l.qty_31 + l.qty_36 + l.qty_45 + l.qty_meter;
-                  const rem = l.remaining_31 + l.remaining_36 + l.remaining_45 + l.remaining_meter;
+                  const auth = l.qty_31 + l.qty_36 + (l.qty_40 || 0) + l.qty_45 + l.qty_meter;
+                  const rem = l.remaining_31 + l.remaining_36 + (l.remaining_40 || 0) + l.remaining_45 + l.remaining_meter;
                   return auth > 0 && rem / auth < 0.1;
                 });
                 // Found during the 15 Jul 2026 audit: was UTC "today"
@@ -840,7 +858,7 @@ export default function DashboardView() {
                 const today_str = todayPakistanISO();
                 const expiredWithBalance = allLetters.filter(l => {
                   if (!l.expiry_date || l.expiry_date >= today_str) return false;
-                  return (l.remaining_31 + l.remaining_36 + l.remaining_45 + l.remaining_meter) > 0;
+                  return (l.remaining_31 + l.remaining_36 + (l.remaining_40 || 0) + l.remaining_45 + l.remaining_meter) > 0;
                 }).map(l => ({
                   ...l,
                   diffDays: Math.ceil((new Date(l.expiry_date!).getTime() - new Date(today_str).getTime()) / 86400000),
@@ -848,7 +866,7 @@ export default function DashboardView() {
                 const expiringSoon = allLetters.filter(l => {
                   if (!l.expiry_date) return false;
                   const diff = Math.ceil((new Date(l.expiry_date).getTime() - new Date(today_str).getTime()) / 86400000);
-                  return diff >= 0 && diff <= 14 && (l.remaining_31 + l.remaining_36 + l.remaining_45 + l.remaining_meter) > 0;
+                  return diff >= 0 && diff <= 14 && (l.remaining_31 + l.remaining_36 + (l.remaining_40 || 0) + l.remaining_45 + l.remaining_meter) > 0;
                 }).map(l => ({
                   ...l,
                   diffDays: Math.ceil((new Date(l.expiry_date!).getTime() - new Date(today_str).getTime()) / 86400000),
@@ -930,6 +948,7 @@ export default function DashboardView() {
                                 {[
                                   l.remaining_31 > 0 ? `${l.remaining_31}×31ft` : null,
                                   l.remaining_36 > 0 ? `${l.remaining_36}×36ft` : null,
+                                  l.remaining_40 > 0 ? `${l.remaining_40}×40ft` : null,
                                   l.remaining_45 > 0 ? `${l.remaining_45}×45ft` : null,
                                   l.remaining_meter > 0 ? `${l.remaining_meter}×Mtr` : null,
                                 ].filter(Boolean).join(", ")} uncollected
@@ -949,6 +968,7 @@ export default function DashboardView() {
                                 {[
                                   l.remaining_31 > 0 ? `${l.remaining_31}×31ft` : null,
                                   l.remaining_36 > 0 ? `${l.remaining_36}×36ft` : null,
+                                  l.remaining_40 > 0 ? `${l.remaining_40}×40ft` : null,
                                   l.remaining_45 > 0 ? `${l.remaining_45}×45ft` : null,
                                   l.remaining_meter > 0 ? `${l.remaining_meter}×Mtr` : null,
                                 ].filter(Boolean).join(", ")} remaining
@@ -967,8 +987,8 @@ export default function DashboardView() {
                           <div key={c.contractor_id} style={{ marginBottom: "12px" }}>
                             <div style={{ fontSize: "12px", fontWeight: 600, color: NAVY, marginBottom: "6px" }}>{c.contractor_name}</div>
                             {c.letters.map(l => {
-                              const auth = l.qty_31 + l.qty_36 + l.qty_45 + l.qty_meter;
-                              const rem = l.remaining_31 + l.remaining_36 + l.remaining_45 + l.remaining_meter;
+                              const auth = l.qty_31 + l.qty_36 + (l.qty_40 || 0) + l.qty_45 + l.qty_meter;
+                              const rem = l.remaining_31 + l.remaining_36 + (l.remaining_40 || 0) + l.remaining_45 + l.remaining_meter;
                               const collected = auth - rem;
                               const remPct = auth > 0 ? (rem / auth) * 100 : 0;
                               const remColor = remPct > 30 ? GREEN : remPct > 10 ? AMBER : RED;

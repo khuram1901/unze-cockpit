@@ -4,6 +4,19 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.14 — 2026-12-10
+
+**Stock reconciliation — dashboard and Stock page now agree (44,706 good poles)**
+
+- Stock-page dispatches now also write the dashboard table (`dispatch_entries`) via `apply_dispatch_entry_delta`; ProductionForm sends `skip_legacy_mirror` to avoid double-counting. Dashboard history backfilled.
+- `get_stock_summary`: dispatches before the physical opening count no longer reduce PO stock; unallocated production since opening shown under "Unallocated".
+- FIEDMC plant opening balance added; MEPCO 40 ft opening fixed (33); `get_plant_kpis` + dashboard/home now include 40 ft.
+- Dashboard "Stock by Customer PO" now fetches per plant (was calling the API without plantId) and shows 40 ft.
+- Dispatch API validates dates (real date, not future, not before letter issue date); 8 typo-year records fixed; PATCH no longer writes the non-existent `updated_at`.
+- Migrations 305a–305d (applied live). Backups: `backup_20261210_*` tables. Previous `get_stock_summary` = migration 149.
+
+---
+
 ## v4.13 — 2026-11-05 (minor bump)
 
 **Generator Report Tab — Fleet Overview, Single Generator, and Compare views with PDF export**

@@ -5,6 +5,43 @@ import { sendNotificationEmail } from "../../../lib/send-email";
 import { dispatchNotificationMessage, whatsappLink } from "../../../lib/whatsapp";
 import { todayPakistanISO } from "../../../lib/dateUtils";
 
+// ---- Helpers (added 10/12/2026 — stock reconciliation) ----
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function isRealDate(s: string): boolean {
+  if (!ISO_DATE.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+// Rejects typo dates (e.g. year 0202 or 2006), future dates, and dates before the letter was issued.
+function checkDispatchDate(date: string, issueDate: string | null): string | null {
+  if (!isRealDate(date)) return "Dispatch date is not a valid date";
+  if (date > todayPakistanISO()) return "Dispatch date cannot be in the future";
+  if (date < "2020-01-01") return "Dispatch date looks wrong (year too early)";
+  if (issueDate && date < issueDate) {
+    return `Dispatch date cannot be before the letter issue date (${issueDate.split("-").reverse().join("/")})`;
+  }
+  return null;
+}
+// Keeps the legacy dashboard table (dispatch_entries) in step with dispatch_records.
+async function mirrorToDashboard(
+  supabase: ReturnType<typeof createServiceClient>,
+  letterId: string,
+  date: string,
+  q: { qty_31: number; qty_36: number; qty_40: number; qty_45: number; qty_meter: number },
+  by: string,
+): Promise<string | null> {
+  const { data: l } = await supabase
+    .from("authority_letters").select("purchase_orders(plant_id)").eq("id", letterId).single();
+  const po = (Array.isArray(l?.purchase_orders) ? l?.purchase_orders[0] : l?.purchase_orders) as { plant_id: string } | null | undefined;
+  if (!po?.plant_id) return "Could not find the plant for this letter";
+  const { error } = await supabase.rpc("apply_dispatch_entry_delta", {
+    p_plant_id: po.plant_id, p_date: date,
+    p_d31: q.qty_31 || 0, p_d36: q.qty_36 || 0, p_d40: q.qty_40 || 0, p_d45: q.qty_45 || 0, p_dmeter: q.qty_meter || 0,
+    p_by: by,
+  });
+  return error ? error.message : null;
+}
+
 export async function GET(request: NextRequest) {
   const auth = await requireAuth(request);
   if (auth instanceof Response) return auth;
@@ -38,6 +75,7 @@ export async function POST(request: NextRequest) {
     released_by,
     vehicle_number,
     notes,
+    skip_legacy_mirror,
   } = body;
 
   if (!authority_letter_id || !released_by) {
@@ -47,11 +85,15 @@ export async function POST(request: NextRequest) {
   // Fetch letter to validate dispatch cap
   const { data: letter } = await supabase
     .from("authority_letters")
-    .select("qty_31, qty_36, qty_40, qty_45, qty_meter, opening_dispatched_31, opening_dispatched_36, opening_dispatched_40, opening_dispatched_45, opening_dispatched_meter, expiry_date")
+    .select("qty_31, qty_36, qty_40, qty_45, qty_meter, opening_dispatched_31, opening_dispatched_36, opening_dispatched_40, opening_dispatched_45, opening_dispatched_meter, expiry_date, issue_date")
     .eq("id", authority_letter_id)
     .single();
 
   if (!letter) return Response.json({ error: "Authority letter not found" }, { status: 404 });
+
+  const effectiveDate: string = dispatch_date || todayPakistanISO();
+  const dateError = checkDispatchDate(effectiveDate, (letter as { issue_date?: string | null }).issue_date ?? null);
+  if (dateError) return Response.json({ error: dateError }, { status: 400 });
 
   // Hard block: expired letter
   // Found during the 15 Jul 2026 audit: this used to compare against
@@ -93,7 +135,7 @@ export async function POST(request: NextRequest) {
     .from("dispatch_records")
     .insert({
       authority_letter_id,
-      dispatch_date: dispatch_date || new Date().toISOString().slice(0, 10),
+      dispatch_date: effectiveDate,
       qty_31, qty_36, qty_40, qty_45, qty_meter,
       released_by, vehicle_number: vehicle_number || null,
       notes: notes || null, created_by: auth.email,
@@ -101,6 +143,17 @@ export async function POST(request: NextRequest) {
     .select().single();
 
   if (error) return Response.json({ error: error.message }, { status: 500 });
+
+  // Dual-write: also record on the dashboard table (dispatch_entries).
+  // ProductionForm already writes that itself and sends skip_legacy_mirror.
+  if (!skip_legacy_mirror) {
+    const mirrorErr = await mirrorToDashboard(supabase, authority_letter_id, effectiveDate,
+      { qty_31, qty_36, qty_40, qty_45, qty_meter }, auth.email);
+    if (mirrorErr) {
+      await supabase.from("dispatch_records").delete().eq("id", data.id);
+      return Response.json({ error: `Dispatch not saved — dashboard sync failed: ${mirrorErr}` }, { status: 500 });
+    }
+  }
 
   // Check if the parent PO should now auto-close
   // (total dispatched across all letters >= PO ordered qty for all sizes)
@@ -224,7 +277,7 @@ export async function PATCH(request: NextRequest) {
   // Fetch the dispatch record to get its letter
   const { data: record } = await supabase
     .from("dispatch_records")
-    .select("authority_letter_id, qty_31, qty_36, qty_40, qty_45, qty_meter")
+    .select("authority_letter_id, dispatch_date, qty_31, qty_36, qty_40, qty_45, qty_meter")
     .eq("id", id).single();
 
   if (!record) return Response.json({ error: "Dispatch record not found" }, { status: 404 });
@@ -268,7 +321,13 @@ export async function PATCH(request: NextRequest) {
     }
   }
 
-  const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (dispatch_date !== undefined) {
+    const { data: lt } = await supabase.from("authority_letters").select("issue_date").eq("id", record.authority_letter_id).single();
+    const dErr = checkDispatchDate(dispatch_date, (lt as { issue_date?: string | null } | null)?.issue_date ?? null);
+    if (dErr) return Response.json({ error: dErr }, { status: 400 });
+  }
+
+  const updates: Record<string, unknown> = {};
   if (dispatch_date !== undefined) updates.dispatch_date = dispatch_date;
   if (qty_31 !== undefined) updates.qty_31 = qty_31;
   if (qty_36 !== undefined) updates.qty_36 = qty_36;
@@ -283,5 +342,13 @@ export async function PATCH(request: NextRequest) {
     .from("dispatch_records").update(updates).eq("id", id).select().single();
 
   if (error) return Response.json({ error: error.message }, { status: 500 });
+
+  // Keep the dashboard table in step: take the old quantities off the old date, put the new on the new date.
+  const neg = (r: { qty_31: number; qty_36: number; qty_40: number; qty_45: number; qty_meter: number }) =>
+    ({ qty_31: -r.qty_31, qty_36: -r.qty_36, qty_40: -r.qty_40, qty_45: -r.qty_45, qty_meter: -r.qty_meter });
+  const m1 = await mirrorToDashboard(supabase, record.authority_letter_id, record.dispatch_date, neg(record), auth.email);
+  const m2 = await mirrorToDashboard(supabase, record.authority_letter_id, data.dispatch_date, data, auth.email);
+  if (m1 || m2) console.error("dispatch-records PATCH: dashboard sync failed:", m1 || m2);
+
   return Response.json({ dispatch: data });
 }

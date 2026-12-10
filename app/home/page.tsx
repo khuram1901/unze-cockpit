@@ -56,8 +56,10 @@ type PlantKpiRow = {
   on_date_broken_31: number; on_date_broken_36: number; on_date_broken_45: number;
   mtd_produced: number; mtd_dispatched: number; mtd_broken: number;
   entered_on_date: boolean;
+  // 40ft stock (added 10/12/2026 so Home matches the Stock page)
+  opening_good_40: number; produced_40: number; dispatched_40: number;
 };
-type SizeTotals = { s31: number; s36: number; s45: number; meter: number };
+type SizeTotals = { s31: number; s36: number; s45: number; meter: number; s40?: number };
 
 type MachineIssue = {
   id: string;
@@ -351,7 +353,7 @@ function emptyTotals(): SizeTotals {
 }
 
 function total(t: SizeTotals) {
-  return t.s31 + t.s36 + t.s45 + t.meter;
+  return t.s31 + t.s36 + t.s45 + t.meter + (t.s40 || 0);
 }
 
 function targetTotal(t?: MonthlyTarget) {
@@ -947,6 +949,7 @@ function HomePageInner() {
         s36:   r.opening_good_36   + r.produced_36   - r.broken_36   - r.dispatched_36,
         s45:   r.opening_good_45   + r.produced_45   - r.broken_45   - r.dispatched_45,
         meter: r.opening_good_meter + r.produced_meter - r.dispatched_meter,
+        s40:   (r.opening_good_40 || 0) + (r.produced_40 || 0) - (r.dispatched_40 || 0),
       };
       const closingBrokenStock: SizeTotals = {
         s31:   r.opening_broken_31 + r.broken_31 - r.scrap_31,

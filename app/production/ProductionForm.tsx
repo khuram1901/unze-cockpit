@@ -446,6 +446,7 @@ export default function ProductionForm() {
           released_by: releasedBy.trim(),
           vehicle_number: vehicleNumber.trim() || null,
           notes: notes || null,
+          skip_legacy_mirror: true, // this form already wrote dispatch_entries above
         }),
       });
       const recJson = await recRes.json();
