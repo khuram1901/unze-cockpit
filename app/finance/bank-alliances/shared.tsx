@@ -19,7 +19,7 @@ export function monthLabel(m: string): string {
 }
 export const GROUP_LABEL: Record<string, string> = { BARANH: "Baranh", JHANG: "K&K Jhang", HD: "Haute Dolci", ELYSIAN: "Elysian Sweets" };
 
-export async function getJson<T = unknown>(view: string, params: Record<string, string> = {}): Promise<{ data: T; canManage: boolean }> {
+export async function getJson<T = unknown>(view: string, params: Record<string, string> = {}): Promise<{ data: T; canManage: boolean; isAdmin?: boolean }> {
   const qs = new URLSearchParams({ view, ...params }).toString();
   const res = await authFetch(`${API}?${qs}`);
   const j = await res.json().catch(() => ({}));
@@ -166,4 +166,4 @@ export type Rule = {
   id: string; bank_id: string; bank_short: string; group_code: string | null; mid: string | null; bin_prefix: string | null;
   bank_share_pct: number; effective_from: string; effective_to: string | null; note: string | null; created_by: string | null;
 };
-export type Config = { groups: { code: string; label: string }[]; branches: { id: string; name: string; group_code: string; mids: string[] }[]; banks: Bank[]; rules: Rule[]; contacts: Contact[] };
+export type Config = { groups: { code: string; label: string }[]; branches: { id: string; name: string; group_code: string; mids: string[] }[]; banks: Bank[]; rules: Rule[]; contacts: Contact[]; claimed_months?: string[] };

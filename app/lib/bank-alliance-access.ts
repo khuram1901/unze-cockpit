@@ -11,9 +11,11 @@ export type BankAlliancePerms = {
   canView: boolean;
   /** Can upload files, confirm shares, change shares, generate/send claims, record payments. */
   canManage: boolean;
+  /** Admin / CEO tier — the only people who may change a share once a claim exists for the month. */
+  isAdmin: boolean;
 };
 
-const NONE: BankAlliancePerms = { canView: false, canManage: false };
+const NONE: BankAlliancePerms = { canView: false, canManage: false, isAdmin: false };
 
 export async function resolveBankAlliancePerms(email: string): Promise<BankAlliancePerms> {
   const db = createServiceClient();
@@ -61,5 +63,5 @@ export async function resolveBankAlliancePerms(email: string): Promise<BankAllia
 
   const canView = ovView ?? (isAdminTier || isFinance);
   const canManage = canView && (ovManage ?? (isAdminTier || isFinance));
-  return { canView, canManage };
+  return { canView, canManage, isAdmin: canManage && isAdminTier };
 }

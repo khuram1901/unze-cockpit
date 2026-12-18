@@ -24,6 +24,11 @@ const ERRORS: Record<string, string> = {
   BAD_MONTH: "Month must be the first day of a month.",
   PAYMENT_NOT_FOUND: "Payment not found.",
   RULE_NOT_FOUND_OR_BAD_DATE: "Share rule not found, or the end date is before it started.",
+  RULE_NOT_FOUND: "Share rule not found.",
+  SHARE_LOCKED: "A claim has already been generated for a month this change touches. Only the CEO or an admin can change a share after that.",
+  OVERLAP: "That period overlaps another share for the same bank and brand. Change that share instead.",
+  DUPLICATE_START: "A share for this bank and brand already starts on that date. Edit it instead.",
+  BAD_RANGE: "The end date can't be before the start date.",
 };
 function fail(message: string, status = 400) { return Response.json({ error: message }, { status }); }
 function rpcError(msg: string) {
@@ -34,7 +39,7 @@ function rpcError(msg: string) {
 export async function GET(request: NextRequest) {
   const auth = await requireAuth(request);
   if (auth instanceof Response) return auth;
-  const { canView, canManage } = await resolveBankAlliancePerms(auth.email);
+  const { canView, canManage, isAdmin } = await resolveBankAlliancePerms(auth.email);
   if (!canView) return fail("Forbidden", 403);
 
   const sp = request.nextUrl.searchParams;
@@ -55,6 +60,7 @@ export async function GET(request: NextRequest) {
     case "shares":     res = await db.rpc("ba_month_shares_in_use", { p_month: month }); break;
     case "uploads":    res = await db.rpc("ba_uploads_list"); break;
     case "config":     res = await db.rpc("ba_config"); break;
+    case "share_log":  res = await db.rpc("ba_share_log", { p_limit: 60 }); break;
     case "claims_summary": res = await db.rpc("ba_claims_summary"); break;
     case "claims":     res = await db.rpc("ba_claim_list", { p_month: MONTH_RE.test(month) ? month : null }); break;
     case "claim": {
@@ -66,7 +72,7 @@ export async function GET(request: NextRequest) {
     default: return fail("Unknown view");
   }
   if (res.error) return rpcError(res.error.message);
-  return Response.json({ data: res.data, canManage });
+  return Response.json({ data: res.data, canManage, isAdmin });
 }
 
 type Body = Record<string, unknown>;
@@ -76,7 +82,7 @@ const n = (v: unknown) => (typeof v === "number" ? v : Number(v));
 export async function POST(request: NextRequest) {
   const auth = await requireAuth(request);
   if (auth instanceof Response) return auth;
-  const { canManage } = await resolveBankAlliancePerms(auth.email);
+  const { canManage, isAdmin } = await resolveBankAlliancePerms(auth.email);
   if (!canManage) return fail("Forbidden", 403);
 
   let body: Body;
@@ -103,18 +109,39 @@ export async function POST(request: NextRequest) {
       const bin = s(body.bin_prefix) || null;
       const mid = s(body.mid) || null;
       const grp = s(body.group_code) || null;
+      const to = s(body.effective_to) || null;
       if (!UUID_RE.test(s(body.bank_id))) return fail("Pick a bank.");
       if (!DATE_RE.test(s(body.effective_from))) return fail("Pick the date this share starts.");
+      if (to && !DATE_RE.test(to)) return fail("Bad end date.");
       const pct = n(body.pct);
       if (!Number.isFinite(pct)) return fail("Enter the share %.");
       return run(db.rpc("ba_set_share", {
         p_bank_id: s(body.bank_id), p_group: grp, p_mid: mid, p_bin: bin, p_pct: pct,
-        p_from: s(body.effective_from), p_note: s(body.note) || null, p_by: by,
+        p_from: s(body.effective_from), p_to: to, p_note: s(body.note) || null, p_by: by, p_is_admin: isAdmin,
+      }));
+    }
+    case "update_share": {
+      const to = s(body.effective_to) || null;
+      if (!UUID_RE.test(s(body.rule_id)) || !DATE_RE.test(s(body.effective_from)) || (to && !DATE_RE.test(to))) return fail("Bad request");
+      const pct = n(body.pct);
+      if (!Number.isFinite(pct)) return fail("Enter the share %.");
+      return run(db.rpc("ba_update_share", {
+        p_rule_id: s(body.rule_id), p_pct: pct, p_from: s(body.effective_from), p_to: to,
+        p_note: s(body.note) || null, p_by: by, p_is_admin: isAdmin,
       }));
     }
     case "end_share": {
       if (!UUID_RE.test(s(body.rule_id)) || !DATE_RE.test(s(body.to))) return fail("Bad request");
-      return run(db.rpc("ba_end_share", { p_rule_id: s(body.rule_id), p_to: s(body.to) }));
+      return run(db.rpc("ba_end_share", { p_rule_id: s(body.rule_id), p_to: s(body.to), p_by: by, p_is_admin: isAdmin }));
+    }
+    case "preview_share": {
+      const to = s(body.effective_to) || null;
+      if (!UUID_RE.test(s(body.bank_id)) || !DATE_RE.test(s(body.effective_from)) || (to && !DATE_RE.test(to))) return fail("Bad request");
+      const pct = n(body.pct);
+      return run(db.rpc("ba_share_preview", {
+        p_bank_id: s(body.bank_id), p_group: s(body.group_code) || null, p_mid: null, p_bin: s(body.bin_prefix) || null,
+        p_pct: Number.isFinite(pct) ? pct : null, p_from: s(body.effective_from), p_to: to,
+      }));
     }
     case "add_bank": {
       const name = s(body.name), short = s(body.short_name).toUpperCase(), code = s(body.offer_code).toUpperCase();

@@ -12,7 +12,7 @@ type Exceptions = {
 };
 
 const ISSUE_TEXT: Record<string, string> = {
-  no_share: "No share set — NOT in any claim until you set one",
+  no_share: "No share valid on the swipe date (alliance ended, not started, or not set) — NOT in any claim until you set one",
   unknown_mid: "Unknown terminal (MID) — NOT in any claim",
   unknown_bank: "Bank not recognised — NOT in any claim",
 };

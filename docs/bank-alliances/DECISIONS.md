@@ -71,3 +71,11 @@ After the real upload, the Overview must match these (voids cancelled).
 ## 18/12/2026 — Correction: Allied for Elysian is 70%, not 80%
 - Migration 306h. Allied (ABL) share for Elysian Sweets is now 70% (all other Allied shares unchanged: Baranh 80%, HD 70%, Jhang 70%).
 - Effect on November: Elysian Allied owed 10,255 -> 8,973; Allied total 1,886,507; all banks 5,639,231.
+
+## 18/12/2026 — Share periods, lock after claim, history (migration 306i)
+- A share has a first day and an optional last day. Empty last day = continues until changed. **The last day is inclusive** and swipes are judged on the day the customer swiped (not the bank's processing day): a deal that ended on 15/12 still covers a card used on 15/12 even if processed on the 16th or 17th.
+- **Lock:** once a claim has been generated for a month (any status except cancelled), any share change that touches that month can only be made by Admin/CEO. Enforced in the database (`ba_set_share` / `ba_update_share` / `ba_end_share` take `p_is_admin`, set by the server from the user's role, never by the browser). Others see "🔒 Claimed".
+- Shares are never deleted: add / edit / end, each logged in `ba_share_rule_log` (who, when, old and new values, whether an admin overrode the lock). Shown in "Change history" on the Shares & banks tab.
+- Preview before saving: up to N swipes touched and the bank-owes change (`ba_share_preview`, calculated in the database).
+- Swipes with no share valid on their date show as exceptions ("alliance ended, not started, or not set") and are not claimed.
+- Admin changing a share after a claim exists does NOT alter the existing claim; cancel and regenerate it.

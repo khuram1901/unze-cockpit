@@ -30,6 +30,7 @@ export default function BankAlliancesPage() {
   const [months, setMonths] = useState<string[] | null>(null);
   const [month, setMonth] = useState("");
   const [canManage, setCanManage] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [tab, setTab] = useState("overview");
   const [tick, setTick] = useState(0);
   const [err, setErr] = useState("");
@@ -39,7 +40,7 @@ export default function BankAlliancesPage() {
     setErr("");
     try {
       const r = await getJson<string[]>("months");
-      setMonths(r.data); setCanManage(r.canManage);
+      setMonths(r.data); setCanManage(r.canManage); setIsAdmin(!!r.isAdmin);
       setMonth((cur) => (select && r.data.includes(select) ? select : cur && r.data.includes(cur) ? cur : r.data[0] ?? ""));
     } catch (e) { setErr(e instanceof Error ? e.message : "Failed to load"); }
   }, []);
@@ -101,7 +102,7 @@ export default function BankAlliancesPage() {
             {tab === "claims" && <ClaimsTab canManage={canManage} tick={tick} onChanged={() => changed()} toast={toast} />}
             {tab === "branches" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <BranchesTab month={month} tick={tick} />)}
             {tab === "analysis" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <AnalysisTab month={month} tick={tick} />)}
-            {tab === "shares" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <SharesTab month={month} canManage={canManage} tick={tick} onChanged={() => changed()} toast={toast} />)}
+            {tab === "shares" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <SharesTab month={month} canManage={canManage} isAdmin={isAdmin} tick={tick} onChanged={() => changed()} toast={toast} />)}
             {tab === "uploads" && <UploadsTab tick={tick} />}
           </>
         )}
