@@ -8,6 +8,7 @@ type Exceptions = {
   issues: { status: string; bank_short: string | null; group_code: string | null; mid: string | null; branch_name: string | null; card_bank_name: string | null; swipes: number; discount: number }[];
   voids: { void_ref: string; original_ref: string; redeem_at: string; branch_name: string; bank_short: string; original_bill: number | null; original_discount: number | null }[];
   card_bank_mismatch: { claimed_from: string; card_bank_name: string; swipes: number; discount: number }[];
+  no_apr_code: { bank_short: string; swipes: number; discount: number; bank_owes: number; likely_duplicates: number }[];
 };
 
 const ISSUE_TEXT: Record<string, string> = {
@@ -130,6 +131,16 @@ export default function OverviewTab({ month, canManage, tick, onChanged, onGoto,
             head={["Claimed under", "Card says", "Swipes", "Discount"]}
             right={[2, 3]}
             rows={ex.card_bank_mismatch.map((m) => [m.claimed_from, m.card_bank_name || "—", int(m.swipes), pkr(m.discount)])}
+          />
+        </Panel>
+      )}
+
+      {ex.no_apr_code && ex.no_apr_code.length > 0 && (
+        <Panel title="Approved without an approval code" right={<span style={{ fontSize: 12, color: COLOURS.SLATE }}>Still claimed — worth a check if a bank queries them</span>}>
+          <Table
+            head={["Bank", "Swipes", "Possible repeats", "Discount", "Bank owes"]}
+            right={[1, 2, 3, 4]}
+            rows={ex.no_apr_code.map((n) => [n.bank_short, int(n.swipes), int(n.likely_duplicates), pkr(n.discount), pkr(n.bank_owes)])}
           />
         </Panel>
       )}
