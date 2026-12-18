@@ -1,6 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { COLOURS, labelStyle, SkeletonRows, ErrorBanner } from "../../lib/SharedUI";
+import { COLOURS, SkeletonRows, ErrorBanner } from "../../lib/SharedUI";
 import { authFetch } from "../../lib/supabase";
 import { formatDateUK, formatDateTimeUK } from "../../lib/dateUtils";
 import { Btn, Chip, Panel, Table, API, getJson, int, monthLabel } from "./shared";
@@ -55,8 +55,11 @@ export function UploadPanel({ onChanged, toast, onClose }: {
   return (
         <Panel title="Upload a bank file">
           <p style={{ margin: "0 0 10px", fontSize: 13, color: COLOURS.INK_700 }}>Upload the “Discount Transactions” .xls exactly as downloaded from the bank portal — one file per portal user (Baranh, Haute Dolci, Elysian Sweets, Islamabad…). The dates and the branch list are read from the file itself.</p>
-          <label style={labelStyle}>File</label>
-          <input ref={inputRef} type="file" accept=".xls,.xlsx" onChange={(e) => void pick(e.target.files?.[0] ?? null)} style={{ fontSize: 13, maxWidth: "100%" }} />
+          <input ref={inputRef} type="file" accept=".xls,.xlsx" onChange={(e) => void pick(e.target.files?.[0] ?? null)} style={{ display: "none" }} />
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <Btn onClick={() => inputRef.current?.click()} disabled={busy}>{file ? "Choose a different file" : "1. Choose file"}</Btn>
+            <span style={{ fontSize: 13, color: file ? COLOURS.NAVY : COLOURS.SLATE, wordBreak: "break-all" }}>{file ? file.name : "No file chosen yet"}</span>
+          </div>
           {busy && !chk && <p style={{ fontSize: 13, color: COLOURS.SLATE }}>Reading file…</p>}
           {chk && (
             <div style={{ marginTop: 14, padding: 12, border: `1px solid ${COLOURS.HAIRLINE}`, borderRadius: 10, background: COLOURS.CARD_ALT }}>
@@ -73,12 +76,13 @@ export function UploadPanel({ onChanged, toast, onClose }: {
                     : <label style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Replace it with this file (draft claims for the month will be removed)</label>}
                 </div>
               )}
-              <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                <Btn onClick={doImport} disabled={busy || blocked || (needsReplace && !replace)}>{busy ? "Importing…" : "Import this file"}</Btn>
-                <Btn kind="ghost" onClick={() => { setFile(null); setChk(null); if (inputRef.current) inputRef.current.value = ""; }}>Clear</Btn>
-              </div>
             </div>
           )}
+          <div style={{ display: "flex", gap: 8, marginTop: 14, alignItems: "center", flexWrap: "wrap" }}>
+            <Btn onClick={doImport} disabled={!chk || busy || blocked || (needsReplace && !replace)}>{busy && chk ? "Importing…" : "2. Import this file"}</Btn>
+            {!chk && <span style={{ fontSize: 12, color: COLOURS.SLATE }}>Choose a file first — it is checked before anything is saved.</span>}
+            {chk && <Btn kind="ghost" onClick={() => { setFile(null); setChk(null); if (inputRef.current) inputRef.current.value = ""; }}>Clear</Btn>}
+          </div>
         </Panel>
   );
 }
