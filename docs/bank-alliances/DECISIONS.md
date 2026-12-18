@@ -67,3 +67,7 @@ After the real upload, the Overview must match these (voids cancelled).
 - Order of precedence: widget Show/Hide, then the older `can_*_bank_alliances` flags, then role default (Admin/CEO and Finance & Tax managers). PA never. Manage needs View.
 - The separate "Bank Alliances" block in the permissions list was removed to avoid two places that can disagree. Old flags still honoured.
 - Same rule on the server (`bank-alliance-access.ts`) and in the browser (`permissions.ts`, sidebar). Migration 306g switches both widgets on for Nimra.
+
+## 18/12/2026 — Correction: Allied for Elysian is 70%, not 80%
+- Migration 306h. Allied (ABL) share for Elysian Sweets is now 70% (all other Allied shares unchanged: Baranh 80%, HD 70%, Jhang 70%).
+- Effect on November: Elysian Allied owed 10,255 -> 8,973; Allied total 1,886,507; all banks 5,639,231.
