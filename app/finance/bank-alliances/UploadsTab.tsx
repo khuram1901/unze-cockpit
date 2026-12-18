@@ -11,22 +11,14 @@ type Checked = {
 };
 type UploadRow = { id: string; source: string; month: string; period_from: string; period_to: string; rows: number; file: string; status: string; uploaded_by: string; uploaded_at: string };
 
-export default function UploadsTab({ canManage, tick, onChanged, toast }: {
-  canManage: boolean; tick: number; onChanged: (month?: string) => void; toast: (m: string, t?: "success" | "error" | "info" | "warning") => void;
+export function UploadPanel({ onChanged, toast, onClose }: {
+  onChanged: (month?: string) => void; toast: (m: string, t?: "success" | "error" | "info" | "warning") => void; onClose: () => void;
 }) {
-  const [list, setList] = useState<UploadRow[] | null>(null);
-  const [err, setErr] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [chk, setChk] = useState<Checked | null>(null);
   const [replace, setReplace] = useState(false);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const load = useCallback(async () => {
-    setErr("");
-    try { setList((await getJson<UploadRow[]>("uploads")).data); } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
-  }, []);
-  useEffect(() => { void load(); }, [load, tick]);
 
   async function send(mode: "check" | "import", f: File) {
     const fd = new FormData();
@@ -49,22 +41,18 @@ export default function UploadsTab({ canManage, tick, onChanged, toast }: {
     setBusy(true);
     try {
       const d = await send("import", file);
-      toast(`Imported ${int(d.result?.rows ?? d.rows)} rows from ${d.source}.`, "success");
+      toast(`Imported ${int(d.result?.rows ?? d.rows)} rows from ${d.source}.${d.result?.duplicates_skipped ? ` ${int(d.result.duplicates_skipped)} rows already uploaded elsewhere were skipped.` : ""}`, "success");
       const m = d.result?.month as string | undefined;
       setFile(null); setChk(null); setReplace(false); if (inputRef.current) inputRef.current.value = "";
-      onChanged(m); void load();
+      onChanged(m); onClose();
     } catch (e) { toast(e instanceof Error ? e.message : "Import failed", "error"); }
     setBusy(false);
   }
-
-  if (err) return <ErrorBanner message={err} onRetry={load} />;
 
   const blocked = !!chk && (!!chk.check.overlap || (!!chk.check.same_period && chk.check.sent_claims > 0));
   const needsReplace = !!chk?.check.same_period;
 
   return (
-    <>
-      {canManage && (
         <Panel title="Upload a bank file">
           <p style={{ margin: "0 0 10px", fontSize: 13, color: COLOURS.INK_700 }}>Upload the “Discount Transactions” .xls exactly as downloaded from the bank portal — one file per portal user (Baranh, Haute Dolci, Elysian Sweets, Islamabad…). The dates and the branch list are read from the file itself.</p>
           <label style={labelStyle}>File</label>
@@ -92,8 +80,20 @@ export default function UploadsTab({ canManage, tick, onChanged, toast }: {
             </div>
           )}
         </Panel>
-      )}
+  );
+}
 
+export default function UploadsTab({ tick }: { tick: number }) {
+  const [list, setList] = useState<UploadRow[] | null>(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(async () => {
+    setErr("");
+    try { setList((await getJson<UploadRow[]>("uploads")).data); } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
+  }, []);
+  useEffect(() => { void load(); }, [load, tick]);
+  if (err) return <ErrorBanner message={err} onRetry={load} />;
+  return (
+    <>
       <Panel title="Uploaded files">
         {!list ? <SkeletonRows count={3} /> : (
           <Table

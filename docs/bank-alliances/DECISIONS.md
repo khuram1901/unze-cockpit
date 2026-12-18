@@ -52,3 +52,9 @@ After the real upload, the Overview must match these (voids cancelled).
 - Automatic reminder emails (rhythm to be designed by Khuram).
 - Islamabad merged into the Haute Dolci file in future (currently separate upload).
 - Setting a bank-specific e-mail contact per bank is in Shares & banks.
+
+## Update 18/12/2026 (Nimra's replies)
+- Upload is now a header button ("Upload bank file") on every tab, same pattern as the Restaurants page; the "Uploads" tab is now "Upload history" (list only).
+- Islamabad: November came as its own file (portal user HAUTE IBTIDA ADMIN, MIDs 4258600059927/28 = HD ISLAMABAD). From December it is inside the master raw data. Migration 306e makes an import skip any swipe (by Ref. No) already held in another active upload, so a swipe can never be counted twice.
+- Baranh Y Block HBL swipe REQ0004086678 (3,939, Not Availed, discount 0, card BIN 220543, HBL) is correctly not claimed.
+- OPEN: 46 "Authorized" swipes in November have an empty approval code ("null"); Nimra's team leaves them out of discount. Currently the app counts them. Awaiting Khuram's decision.

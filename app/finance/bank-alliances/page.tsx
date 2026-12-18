@@ -11,7 +11,7 @@ import ClaimsTab from "./ClaimsTab";
 import BranchesTab from "./BranchesTab";
 import AnalysisTab from "./AnalysisTab";
 import SharesTab from "./SharesTab";
-import UploadsTab from "./UploadsTab";
+import UploadsTab, { UploadPanel } from "./UploadsTab";
 
 const TABS: { key: string; label: string; needsMonth: boolean }[] = [
   { key: "overview", label: "Overview", needsMonth: true },
@@ -19,7 +19,7 @@ const TABS: { key: string; label: string; needsMonth: boolean }[] = [
   { key: "branches", label: "Branches", needsMonth: true },
   { key: "analysis", label: "Sales analysis", needsMonth: true },
   { key: "shares", label: "Shares & banks", needsMonth: true },
-  { key: "uploads", label: "Uploads", needsMonth: false },
+  { key: "uploads", label: "Upload history", needsMonth: false },
 ];
 
 export default function BankAlliancesPage() {
@@ -33,6 +33,7 @@ export default function BankAlliancesPage() {
   const [tab, setTab] = useState("overview");
   const [tick, setTick] = useState(0);
   const [err, setErr] = useState("");
+  const [showUpload, setShowUpload] = useState(false);
 
   const loadMonths = useCallback(async (select?: string) => {
     setErr("");
@@ -55,9 +56,22 @@ export default function BankAlliancesPage() {
   return (
     <AuthWrapper>
       <main style={{ padding: isMobile ? "12px 14px" : "20px 24px", maxWidth: "100%", minWidth: 0 }}>
-        <PageHeader />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+          <PageHeader />
+          {canManage && (
+            <button type="button" onClick={() => setShowUpload((v) => !v)} style={{
+              padding: "5px 13px", borderRadius: RADII.PILL, fontSize: 12, fontWeight: 600, cursor: "pointer",
+              border: `1px solid ${showUpload ? COLOURS.NAVY : COLOURS.HAIRLINE}`,
+              background: showUpload ? COLOURS.NAVY : COLOURS.CARD, color: showUpload ? "white" : COLOURS.INK_700,
+            }}>{showUpload ? "Close upload" : "Upload bank file"}</button>
+          )}
+        </div>
         <SectionTitle title="Bank Alliances" style={{ margin: "0 0 2px" }} />
         <p style={{ fontSize: 13, color: COLOURS.SLATE, margin: "0 0 14px" }}>Card-discount claims on Baranh, K&amp;K Jhang, Haute Dolci and Elysian Sweets — what each bank owes us, and whether it has paid.</p>
+
+        {showUpload && canManage && (
+          <UploadPanel toast={toast} onClose={() => setShowUpload(false)} onChanged={(m) => { changed(m); if (m) { setMonth(m); setTab("overview"); } }} />
+        )}
 
         {err && <ErrorBanner message={err} onRetry={() => void loadMonths()} />}
 
@@ -83,12 +97,12 @@ export default function BankAlliancesPage() {
 
         {months !== null && (
           <>
-            {tab === "overview" && (noData ? <EmptyState canManage={canManage} onUpload={() => setTab("uploads")} /> : month && <OverviewTab month={month} canManage={canManage} tick={tick} onChanged={() => changed()} onGoto={setTab} toast={toast} />)}
+            {tab === "overview" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <OverviewTab month={month} canManage={canManage} tick={tick} onChanged={() => changed()} onGoto={setTab} toast={toast} />)}
             {tab === "claims" && <ClaimsTab canManage={canManage} tick={tick} onChanged={() => changed()} toast={toast} />}
-            {tab === "branches" && (noData ? <EmptyState canManage={canManage} onUpload={() => setTab("uploads")} /> : month && <BranchesTab month={month} tick={tick} />)}
-            {tab === "analysis" && (noData ? <EmptyState canManage={canManage} onUpload={() => setTab("uploads")} /> : month && <AnalysisTab month={month} tick={tick} />)}
-            {tab === "shares" && (noData ? <EmptyState canManage={canManage} onUpload={() => setTab("uploads")} /> : month && <SharesTab month={month} canManage={canManage} tick={tick} onChanged={() => changed()} toast={toast} />)}
-            {tab === "uploads" && <UploadsTab canManage={canManage} tick={tick} onChanged={(m) => { changed(m); if (m) { setMonth(m); setTab("overview"); } }} toast={toast} />}
+            {tab === "branches" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <BranchesTab month={month} tick={tick} />)}
+            {tab === "analysis" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <AnalysisTab month={month} tick={tick} />)}
+            {tab === "shares" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <SharesTab month={month} canManage={canManage} tick={tick} onChanged={() => changed()} toast={toast} />)}
+            {tab === "uploads" && <UploadsTab tick={tick} />}
           </>
         )}
       </main>
@@ -102,7 +116,7 @@ function EmptyState({ canManage, onUpload }: { canManage: boolean; onUpload: () 
     <div style={{ border: `1px dashed ${COLOURS.HAIRLINE}`, borderRadius: RADII.CARD, padding: 24, background: COLOURS.CARD, fontSize: 14, color: COLOURS.INK_700 }}>
       <strong style={{ color: COLOURS.NAVY }}>No bank data yet.</strong>
       <p style={{ margin: "6px 0 12px" }}>Upload the monthly “Discount Transactions” files from the bank portal to see what each bank owes.</p>
-      {canManage && <button type="button" onClick={onUpload} style={{ background: COLOURS.NAVY, color: "white", border: "none", borderRadius: RADII.PILL, padding: "8px 18px", fontSize: 13, cursor: "pointer" }}>Go to Uploads</button>}
+      {canManage && <button type="button" onClick={onUpload} style={{ background: COLOURS.NAVY, color: "white", border: "none", borderRadius: RADII.PILL, padding: "8px 18px", fontSize: 13, cursor: "pointer" }}>Upload bank file</button>}
     </div>
   );
 }
