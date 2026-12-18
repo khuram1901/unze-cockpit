@@ -14,7 +14,7 @@ import {
   canManageMembers, canViewAuditLog, canImportExport,
   canAccessDailyEntry, canAccessAdminOps, canAccessAdminEntry, canAccessVisitorEntry, canAccessBanking, canAccessAdminPage,
   canViewPADashboard, canViewInvestments,
-  canViewStock, canViewGuarantees, canViewIfplPnl,
+  canViewStock, canViewGuarantees, canViewBankAlliances, canViewIfplPnl,
   canViewUnzePnl, canViewRestaurantsPnl, canViewGroupHR, canAccessFolderit,
   canViewTaxAccounts, canViewTeamPerformance,
   isPrivileged, isAdminTier, isMainAdmin,
@@ -25,7 +25,7 @@ import { UserCtxContext } from "./AuthWrapper";
 type Capability = "finance" | "receivables" | "executive" | "operations"
   | "minutes" | "meetings_admin" | "recurring_tasks" | "members"
   | "audit_log" | "import_export" | "daily_entry"
-  | "pa_dashboard" | "investments" | "system_backups" | "stock" | "guarantees"
+  | "pa_dashboard" | "investments" | "system_backups" | "stock" | "guarantees" | "bank_alliances"
   | "ifpl_pnl" | "unze_pnl" | "restaurants_pnl" | "admin_ops" | "admin_entry" | "visitor_entry" | "admin_page" | "folderit" | "banking" | "group_hr"
   | "dept_tax_accounts"
   | "team_performance";
@@ -33,6 +33,7 @@ type Capability = "finance" | "receivables" | "executive" | "operations"
 const CHECKS: Record<Capability, (u: UserCtx) => boolean> = {
   finance: canViewFinance,
   guarantees: canViewGuarantees,
+  bank_alliances: canViewBankAlliances,
   receivables: canViewReceivables,
   executive: canViewExecutiveDashboard,
   operations: canViewOperations,

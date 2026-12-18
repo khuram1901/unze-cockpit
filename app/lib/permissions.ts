@@ -409,6 +409,24 @@ export function canManageGuarantees(u: UserCtx): boolean {
   return isManagerTier(u.role) && u.department === "Finance & Tax";
 }
 
+// Bank Alliances (card-discount reimbursement from banks): Admin tier +
+// Finance & Tax managers by default. PA / Executive NEVER — checked first.
+export function canViewBankAlliances(u: UserCtx): boolean {
+  if (isPA(u)) return false;
+  const o = ov(u, "can_view_bank_alliances");
+  if (o !== null) return o;
+  if (isAdminTier(u)) return true;
+  return isManagerTier(u.role) && u.department === "Finance & Tax";
+}
+
+export function canManageBankAlliances(u: UserCtx): boolean {
+  if (!canViewBankAlliances(u)) return false;
+  const o = ov(u, "can_manage_bank_alliances");
+  if (o !== null) return o;
+  if (isAdminTier(u)) return true;
+  return isManagerTier(u.role) && u.department === "Finance & Tax";
+}
+
 export function canManageStock(u: UserCtx) {
   const o = ov(u, "can_manage_stock");
   if (o !== null) return o;

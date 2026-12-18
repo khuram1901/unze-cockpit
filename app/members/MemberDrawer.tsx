@@ -929,6 +929,8 @@ export default function MemberDrawer({
                         { key: "can_view_restaurants_pnl", label: "Restaurants P&L" },
                         { key: "can_view_guarantees", label: "Bank facilities" },
                         { key: "can_manage_guarantees", label: "Manage guarantees" },
+                        { key: "can_view_bank_alliances", label: "Bank alliances" },
+                        { key: "can_manage_bank_alliances", label: "Manage bank alliances" },
                         { key: "can_view_investments", label: "View investments" },
                         { key: "can_edit_investments", label: "Edit investments" },
                         { key: "can_refresh_investment_prices", label: "Refresh inv. prices" },

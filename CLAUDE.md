@@ -211,6 +211,12 @@ This file records every approved decision: store mapping, formulas, access rules
 - Attachments compressed (WebP, under 300 KB target, 1 MB limit).
 - Verify against git and the live DB before claiming anything is done. Print files with `git show <hash>:path`.
 
+## Bank Alliances project
+
+**Before touching `/finance/bank-alliances`, read `docs/bank-alliances/DECISIONS.md`.** It records the approved rules (shares, voids, confirmation each month), the database objects (`ba_*`, migrations 306a–306d), permissions (`can_view_bank_alliances` / `can_manage_bank_alliances`) and the November verification numbers.
+- All calculation is in Postgres (`ba_*` functions, view `ba_tx_resolved`). The app only displays.
+- Never send test emails to real bank contacts. Use a TEST contact and delete it after.
+
 ---
 
 ## graphify

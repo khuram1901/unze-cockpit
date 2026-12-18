@@ -1,0 +1,54 @@
+# Bank Alliances — decisions & handover
+
+Page: `/finance/bank-alliances` (sidebar: Finance → Hospitality → Bank Alliances).
+Owner decisions are from Khuram, 18/12/2026. Read this before touching the feature.
+
+## What it does
+Restaurants (Baranh, K&K Jhang, Haute Dolci, Elysian Sweets) give card discounts through bank alliances. Each bank reimburses a share of the discount.
+Monthly flow: **1 Upload** raw bank files → **2 Confirm shares** → **3 Generate claims** (one per bank) → **4 Send to bank + track payment**.
+The Excel file IS the invoice (no separate invoice). One workbook per bank per month: one sheet per branch + a SUMMARY sheet, same layout for every bank (DIB template, Haute Dolci layout).
+
+## Rules (approved)
+- Bank share % comes from the MID DETAILS sheet; whatever the bank share is, that is what the bank pays us. Unze's share stays with Unze.
+- Shares can change: per bank, per brand, and per card BIN prefix (first 4–8 digits), with effective dates. The month's shares must be **confirmed on screen each month** before claims can be generated. Changing a share clears that month's confirmation (unless a claim was already sent).
+- A swipe with no matching share rule is **not claimed** — it is flagged (`no_share`) on the Overview until a share is set. Same for unknown MID / unknown bank.
+- Missing rows that exist in the raw data are included (the two DIB rows left out of the manual sheets — Jhang 13/Nov, HD Y Block 09/Nov — are now claimed).
+- Voids: a Void row cancels the original swipe it points to (`Ref_Void`); both drop out of claims.
+- Only `Authorized` rows with a discount count. Declined / Not Availed are shown in the analysis funnel only.
+- All 8+ swipes labelled Bank of America / Banco Nacional de Costa Rica are HBL-offer swipes and are claimed under HBL (listed in "Card bank differs from the offer's bank").
+- Islamabad is a separate file for now (3 MIDs = one branch). Dolmen (2 MIDs) and Jhang (2 MIDs) are one branch each.
+- Email reminder rhythm (automatic follow-ups) is **not built yet** — Khuram will design it. Today: "Send" and "Remind" buttons on the Claims tab, `last_reminder_at`, 30-day overdue flag, ageing.
+
+## Seed shares (bank pays %), effective 01/01/2026
+| Bank | Baranh | Jhang | HD | Elysian |
+|---|---|---|---|---|
+| HBL | 50 | 50 | 40 | none (no swipes in Nov) |
+| ABL | 80 | 70 | 70 | 80 |
+| DIB | 90 | 90 | 90 | 90 |
+| HMB | 65 | 65 | 65 | 65 |
+| JS Bank | 80 | 80 | 80 | 80 |
+| MCB | 50 | 50 | 50 | 50 |
+Open item: "HBL is 50%" was read as HBL 50% for the Baranh/Jhang swipes (incl. the foreign-labelled ones). Haute Dolci HBL stays 40%. Confirm in the Shares tab each month.
+
+## Database (migrations 306a–306d, applied live)
+- Tables `ba_*` — RLS ON, **no policies**, no grants to anon/authenticated (service role only).
+- `ba_tx_resolved` view resolves bank, branch, share and status per swipe. Share rule precedence: BIN prefix length → MID → brand → newest `effective_from`, judged on the swipe date.
+- All calculation is in `ba_*` SECURITY DEFINER functions (`search_path=public`), execute granted to `service_role` only. Nothing is summed in JavaScript.
+- Permissions: `member_permissions.can_view_bank_alliances`, `can_manage_bank_alliances`. Default: Admin tier + Finance & Tax managers. PA/Executive never.
+
+## App
+- Page: `app/finance/bank-alliances/` (tabs: Overview, Claims & payments, Branches, Sales analysis, Shares & banks, Uploads).
+- API: `app/api/finance/bank-alliances/` (`route.ts` reads+actions, `upload/`, `export/`). Every route: `requireAuth` + `resolveBankAlliancePerms` (server-side).
+- Libs: `bank-alliance-access.ts` (server perms), `bank-alliance-parse.ts` (xls parsing only), `bank-alliance-xlsx.ts` (exceljs workbook; totals come from the DB).
+- Upload limit: 4 MB per file (Vercel body limit). November files are 0.1–1.8 MB.
+- Send email: Resend, from `notifications@unzegroup.com`, reply-to = the sender, workbook attached. **Never send test emails to real bank addresses.**
+
+## Verification baseline (November 2026, from the manual rebuild)
+Banks owe (excl. Islamabad): HBL 2,013,118 · ABL 1,749,946 (+≈10,255 Elysian = 1,760,201) · DIB 800,021 · MCB 186,993 · HMB 158,276 · JS 129,538. Total ≈ 5,048,147. Total discount 8,153,745; Unze carries ≈ 3,115,853.
+Swipes: ABL 1,066 · DIB 389 · HBL 2,002 · HMB 182 · JSBL 64 · MCB 142.
+After the real upload, the Overview must match these (voids cancelled).
+
+## Open / later
+- Automatic reminder emails (rhythm to be designed by Khuram).
+- Islamabad merged into the Haute Dolci file in future (currently separate upload).
+- Setting a bank-specific e-mail contact per bank is in Shares & banks.

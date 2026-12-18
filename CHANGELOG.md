@@ -4,6 +4,18 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.15 — 2026-12-18
+
+**Bank Alliances page (Finance → Hospitality) — card-discount claims to banks**
+
+- New page `/finance/bank-alliances`: upload the monthly raw bank files, confirm each bank's share, generate one Excel claim per bank (sheet per branch + SUMMARY), email it to the bank, track payments and ageing, plus sales analysis.
+- Database: migrations 306a–306d (`ba_*` tables with RLS and no policies; `ba_tx_resolved` view; `ba_*` functions for import, month overview/branches/analysis, shares, claims, payments). Locked to service role.
+- Permissions: `can_view_bank_alliances`, `can_manage_bank_alliances` (Admin tier + Finance & Tax managers by default; PA never). Toggles added in Members.
+- New dependency: `exceljs` (writes the bank workbook).
+- Decisions and verification numbers: `docs/bank-alliances/DECISIONS.md`.
+
+---
+
 ## v4.14 — 2026-12-10
 
 **Stock reconciliation — dashboard and Stock page now agree (44,706 good poles)**

@@ -1,0 +1,206 @@
+// Bank Alliances API. Thin wrapper: auth -> server-side permission -> one RPC.
+// All calculation lives in Postgres (supabase/306b_bank_alliances_functions.sql).
+import { NextRequest } from "next/server";
+import { requireAuth } from "../../../lib/api-auth";
+import { createServiceClient } from "../../../lib/supabase-server";
+import { resolveBankAlliancePerms } from "../../../lib/bank-alliance-access";
+import { buildClaimWorkbook, claimFileName, type ClaimDetail } from "../../../lib/bank-alliance-xlsx";
+import { Resend } from "resend";
+
+const MONTH_RE = /^\d{4}-\d{2}-01$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+const ERRORS: Record<string, string> = {
+  SHARES_NOT_CONFIRMED: "Confirm this month's shares before generating claims.",
+  CLAIM_NOT_FOUND: "Claim not found.",
+  CLAIM_NOT_SENT: "Send the claim to the bank before recording a payment.",
+  CLAIM_CANCELLED: "This claim is cancelled.",
+  HAS_PAYMENTS: "Void the payments on this claim before cancelling it.",
+  BAD_AMOUNT: "Enter an amount greater than zero.",
+  BAD_PERCENT: "Share must be between 0 and 100.",
+  BAD_BIN: "A card prefix must be 4 to 8 digits.",
+  BAD_MONTH: "Month must be the first day of a month.",
+  PAYMENT_NOT_FOUND: "Payment not found.",
+  RULE_NOT_FOUND_OR_BAD_DATE: "Share rule not found, or the end date is before it started.",
+};
+function fail(message: string, status = 400) { return Response.json({ error: message }, { status }); }
+function rpcError(msg: string) {
+  const code = Object.keys(ERRORS).find((k) => msg.includes(k));
+  return code ? fail(ERRORS[code], 409) : fail(msg, 500);
+}
+
+export async function GET(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth instanceof Response) return auth;
+  const { canView, canManage } = await resolveBankAlliancePerms(auth.email);
+  if (!canView) return fail("Forbidden", 403);
+
+  const sp = request.nextUrl.searchParams;
+  const view = sp.get("view") ?? "";
+  const month = sp.get("month") ?? "";
+  const db = createServiceClient();
+
+  const needMonth = ["overview", "branches", "exceptions", "analysis", "shares"];
+  if (needMonth.includes(view) && !MONTH_RE.test(month)) return fail("month must be YYYY-MM-01");
+
+  let res;
+  switch (view) {
+    case "months":     res = await db.rpc("ba_months"); break;
+    case "overview":   res = await db.rpc("ba_month_overview", { p_month: month }); break;
+    case "branches":   res = await db.rpc("ba_month_by_branch", { p_month: month }); break;
+    case "exceptions": res = await db.rpc("ba_month_exceptions", { p_month: month }); break;
+    case "analysis":   res = await db.rpc("ba_month_analysis", { p_month: month }); break;
+    case "shares":     res = await db.rpc("ba_month_shares_in_use", { p_month: month }); break;
+    case "uploads":    res = await db.rpc("ba_uploads_list"); break;
+    case "config":     res = await db.rpc("ba_config"); break;
+    case "claims_summary": res = await db.rpc("ba_claims_summary"); break;
+    case "claims":     res = await db.rpc("ba_claim_list", { p_month: MONTH_RE.test(month) ? month : null }); break;
+    case "claim": {
+      const id = sp.get("id") ?? "";
+      if (!UUID_RE.test(id)) return fail("Bad claim id");
+      res = await db.rpc("ba_claim_detail", { p_claim_id: id, p_with_lines: false });
+      break;
+    }
+    default: return fail("Unknown view");
+  }
+  if (res.error) return rpcError(res.error.message);
+  return Response.json({ data: res.data, canManage });
+}
+
+type Body = Record<string, unknown>;
+const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const n = (v: unknown) => (typeof v === "number" ? v : Number(v));
+
+export async function POST(request: NextRequest) {
+  const auth = await requireAuth(request);
+  if (auth instanceof Response) return auth;
+  const { canManage } = await resolveBankAlliancePerms(auth.email);
+  if (!canManage) return fail("Forbidden", 403);
+
+  let body: Body;
+  try { body = (await request.json()) as Body; } catch { return fail("Bad request"); }
+  const action = s(body.action);
+  const db = createServiceClient();
+  const by = auth.email;
+
+  const run = async (p: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+    const { data, error } = await p;
+    return error ? rpcError(error.message) : Response.json({ data });
+  };
+
+  switch (action) {
+    case "confirm_shares": {
+      if (!MONTH_RE.test(s(body.month))) return fail("month must be YYYY-MM-01");
+      return run(db.rpc("ba_confirm_month_shares", { p_month: s(body.month), p_by: by }));
+    }
+    case "generate_claims": {
+      if (!MONTH_RE.test(s(body.month))) return fail("month must be YYYY-MM-01");
+      return run(db.rpc("ba_generate_claims", { p_month: s(body.month), p_by: by }));
+    }
+    case "set_share": {
+      const bin = s(body.bin_prefix) || null;
+      const mid = s(body.mid) || null;
+      const grp = s(body.group_code) || null;
+      if (!UUID_RE.test(s(body.bank_id))) return fail("Pick a bank.");
+      if (!DATE_RE.test(s(body.effective_from))) return fail("Pick the date this share starts.");
+      const pct = n(body.pct);
+      if (!Number.isFinite(pct)) return fail("Enter the share %.");
+      return run(db.rpc("ba_set_share", {
+        p_bank_id: s(body.bank_id), p_group: grp, p_mid: mid, p_bin: bin, p_pct: pct,
+        p_from: s(body.effective_from), p_note: s(body.note) || null, p_by: by,
+      }));
+    }
+    case "end_share": {
+      if (!UUID_RE.test(s(body.rule_id)) || !DATE_RE.test(s(body.to))) return fail("Bad request");
+      return run(db.rpc("ba_end_share", { p_rule_id: s(body.rule_id), p_to: s(body.to) }));
+    }
+    case "add_bank": {
+      const name = s(body.name), short = s(body.short_name).toUpperCase(), code = s(body.offer_code).toUpperCase();
+      if (!name || !short || !code) return fail("Bank name, short name and offer code are all required.");
+      const { data: last } = await db.from("ba_banks").select("sort_order").order("sort_order", { ascending: false }).limit(1).maybeSingle();
+      const { data, error } = await db.from("ba_banks")
+        .insert({ name, short_name: short, offer_code: code, sort_order: (last?.sort_order ?? 0) + 1, active: true })
+        .select("id").single();
+      if (error) return fail(error.message.includes("duplicate") ? "A bank with that offer code already exists." : error.message, 409);
+      return Response.json({ data });
+    }
+    case "add_alias": {
+      const alias = s(body.alias).toUpperCase();
+      if (!UUID_RE.test(s(body.bank_id)) || !alias) return fail("Bad request");
+      const { error } = await db.from("ba_bank_aliases").upsert({ alias, bank_id: s(body.bank_id) });
+      return error ? fail(error.message, 500) : Response.json({ data: { ok: true } });
+    }
+    case "add_contact": {
+      if (!UUID_RE.test(s(body.bank_id)) || !s(body.name) || !EMAIL_RE.test(s(body.email))) return fail("Enter a name and a valid email.");
+      const { error } = await db.from("ba_bank_contacts").insert({
+        bank_id: s(body.bank_id), name: s(body.name), email: s(body.email).toLowerCase(), role: s(body.role) || null,
+        is_primary: body.is_primary === true, active: true,
+      });
+      return error ? fail(error.message, 500) : Response.json({ data: { ok: true } });
+    }
+    case "remove_contact": {
+      if (!UUID_RE.test(s(body.contact_id))) return fail("Bad request");
+      const { error } = await db.from("ba_bank_contacts").update({ active: false }).eq("id", s(body.contact_id));
+      return error ? fail(error.message, 500) : Response.json({ data: { ok: true } });
+    }
+    case "record_payment": {
+      if (!UUID_RE.test(s(body.claim_id)) || !DATE_RE.test(s(body.received_on))) return fail("Bad request");
+      return run(db.rpc("ba_record_payment", {
+        p_claim_id: s(body.claim_id), p_amount: n(body.amount), p_received_on: s(body.received_on),
+        p_reference: s(body.reference) || null, p_note: s(body.note) || null, p_by: by,
+      }));
+    }
+    case "void_payment": {
+      if (!UUID_RE.test(s(body.payment_id))) return fail("Bad request");
+      return run(db.rpc("ba_void_payment", { p_payment_id: s(body.payment_id), p_by: by }));
+    }
+    case "cancel_claim": {
+      if (!UUID_RE.test(s(body.claim_id))) return fail("Bad request");
+      return run(db.rpc("ba_cancel_claim", { p_claim_id: s(body.claim_id), p_reason: s(body.reason) || null, p_by: by }));
+    }
+    case "send_claim": {
+      const claimId = s(body.claim_id);
+      if (!UUID_RE.test(claimId)) return fail("Bad request");
+      const to = Array.isArray(body.to) ? (body.to as unknown[]).map(s).filter(Boolean) : [];
+      if (!to.length || to.length > 10 || !to.every((e) => EMAIL_RE.test(e))) return fail("Enter one or more valid recipient emails.");
+      const apiKey = process.env.RESEND_API_KEY;
+      if (!apiKey) return fail("Email is not configured (RESEND_API_KEY).", 500);
+
+      const { data: det, error: dErr } = await db.rpc("ba_claim_detail", { p_claim_id: claimId, p_with_lines: true });
+      if (dErr) return rpcError(dErr.message);
+      const detail = det as ClaimDetail & { claim: ClaimDetail["claim"] & { status: string; line_count: number } };
+      if (!detail?.claim) return fail(ERRORS.CLAIM_NOT_FOUND, 404);
+      if (detail.claim.status === "cancelled") return fail(ERRORS.CLAIM_CANCELLED, 409);
+      if (detail.claim.status === "paid") return fail("This claim is already fully paid.", 409);
+
+      const xlsx = await buildClaimWorkbook(detail);
+      const fileName = claimFileName(detail.claim.bank_short, detail.claim.month);
+      const reminder = detail.claim.status !== "draft";
+      const mon = new Date(detail.claim.month + "T00:00:00Z").toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+      const total = Number(detail.claim.bank_total).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const note = s(body.message);
+      const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+      const subject = `${reminder ? "Reminder: " : ""}Card discount reimbursement ${mon} — ${detail.claim.bank_name} (${detail.claim.claim_no})`;
+      const html = `<div style="font-family:system-ui,sans-serif;font-size:14px;color:#0F1720;line-height:1.6">
+<p>Dear Sir/Madam,</p>
+<p>${reminder ? "This is a reminder regarding" : "Please find attached"} our claim for the card-discount share due from ${esc(detail.claim.bank_name)} for <b>${esc(mon)}</b>.</p>
+<p>Claim reference: <b>${esc(detail.claim.claim_no)}</b><br>Amount due: <b>PKR ${total}</b></p>
+<p>The attached workbook lists every transaction by branch, with a summary sheet. Kindly arrange payment and confirm by reply.</p>
+${note ? `<p>${esc(note)}</p>` : ""}
+<p>Regards,<br>Unze Group Finance</p></div>`;
+
+      const resend = new Resend(apiKey);
+      const { error: sErr } = await resend.emails.send({
+        from: "Unze Group Finance <notifications@unzegroup.com>",
+        to, replyTo: by, subject, html,
+        attachments: [{ filename: fileName, content: xlsx }],
+      });
+      if (sErr) return fail(`Email failed: ${sErr.message}`, 502);
+      return run(db.rpc("ba_mark_sent", { p_claim_id: claimId, p_to: to, p_by: by }));
+    }
+    default:
+      return fail("Unknown action");
+  }
+}
