@@ -33,18 +33,31 @@ export async function resolveBankAlliancePerms(email: string): Promise<BankAllia
   // PA (Executive role) never sees financial pages — checked first, unconditionally.
   if (lcEmail === PA_EMAIL || role === "Executive") return NONE;
 
-  const { data: perms, error: pErr } = await db
-    .from("member_permissions")
-    .select("can_view_bank_alliances, can_manage_bank_alliances")
-    .eq("member_id", m.id)
-    .maybeSingle();
+  const [{ data: perms, error: pErr }, { data: wRows, error: wErr }] = await Promise.all([
+    db.from("member_permissions")
+      .select("can_view_bank_alliances, can_manage_bank_alliances")
+      .eq("member_id", m.id)
+      .maybeSingle(),
+    db.from("member_widget_overrides")
+      .select("widget_key, visible")
+      .eq("member_id", m.id)
+      .in("widget_key", ["bank_alliances.view", "bank_alliances.manage"]),
+  ]);
   if (pErr) console.error("resolveBankAlliancePerms perms lookup failed:", pErr.message);
+  if (wErr) console.error("resolveBankAlliancePerms widget lookup failed:", wErr.message);
+  const wv = (k: string): boolean | null => {
+    const r = (wRows ?? []).find((x) => x.widget_key === k);
+    return typeof r?.visible === "boolean" ? r.visible : null;
+  };
 
   const isAdminTier = isAdmin(email) || role === "Admin" || role === "CEO";
   const isFinance = (role === "Manager" || role === "Director") && dept === "Finance & Tax";
 
-  const ovView = typeof perms?.can_view_bank_alliances === "boolean" ? perms.can_view_bank_alliances : null;
-  const ovManage = typeof perms?.can_manage_bank_alliances === "boolean" ? perms.can_manage_bank_alliances : null;
+  // Widget Show/Hide (Members → widgets) wins, then the older permission flag, then role default.
+  const ovView = wv("bank_alliances.view")
+    ?? (typeof perms?.can_view_bank_alliances === "boolean" ? perms.can_view_bank_alliances : null);
+  const ovManage = wv("bank_alliances.manage")
+    ?? (typeof perms?.can_manage_bank_alliances === "boolean" ? perms.can_manage_bank_alliances : null);
 
   const canView = ovView ?? (isAdminTier || isFinance);
   const canManage = canView && (ovManage ?? (isAdminTier || isFinance));

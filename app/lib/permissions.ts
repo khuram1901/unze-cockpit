@@ -413,6 +413,9 @@ export function canManageGuarantees(u: UserCtx): boolean {
 // Finance & Tax managers by default. PA / Executive NEVER — checked first.
 export function canViewBankAlliances(u: UserCtx): boolean {
   if (isPA(u)) return false;
+  // Members → widgets "Show / Hide" wins, then the older permission flag, then role default.
+  const w = u.widgetOverrides?.["bank_alliances.view"];
+  if (w === true || w === false) return w;
   const o = ov(u, "can_view_bank_alliances");
   if (o !== null) return o;
   if (isAdminTier(u)) return true;
@@ -421,6 +424,8 @@ export function canViewBankAlliances(u: UserCtx): boolean {
 
 export function canManageBankAlliances(u: UserCtx): boolean {
   if (!canViewBankAlliances(u)) return false;
+  const w = u.widgetOverrides?.["bank_alliances.manage"];
+  if (w === true || w === false) return w;
   const o = ov(u, "can_manage_bank_alliances");
   if (o !== null) return o;
   if (isAdminTier(u)) return true;

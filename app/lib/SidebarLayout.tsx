@@ -110,6 +110,10 @@ function isCardVisible(card: PageCard, ctx: UserCtx): boolean {
     // Admin/CEO by default, OR explicit per-member can_view_uzl_pnl toggle (migration 304).
     return canViewUzlPnl(ctx);
   }
+  if (card.permKey === "can_view_bank_alliances") {
+    // Widget Show/Hide, then permission flag, then role default — all in canViewBankAlliances.
+    return canViewBankAlliances(ctx);
+  }
   if (perms) {
     const val = perms[card.permKey];
     if (val === true) return true;

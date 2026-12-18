@@ -193,13 +193,6 @@ const PERM_SECTIONS: PermSection[] = [
     ],
   },
   {
-    title: "Bank Alliances", icon: "🏦",
-    items: [
-      { key: "can_view_bank_alliances", label: "View Bank Alliances", description: "Card-discount claims page under Finance → Hospitality" },
-      { key: "can_manage_bank_alliances", label: "Manage Bank Alliances", description: "Upload files, change shares, send claims, record payments" },
-    ],
-  },
-  {
     title: "Team & Members", icon: "👥",
     items: [
       { key: "can_view_members", label: "View members page" },

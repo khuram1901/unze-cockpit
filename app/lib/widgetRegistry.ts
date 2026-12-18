@@ -149,6 +149,13 @@ export const WIDGET_REGISTRY: WidgetDef[] = [
   // else in the app.
   { key: "guarantees.financials", label: "Financial Figures (amounts, limits, margins)", page: "Bank Facilities", tip: "Guarantee amounts, cash margin, bank charges, facility limits & utilisation — all PKR figures. Defaults to Finance managers/Admin/CEO only; toggle to grant or deny it for a specific person." },
 
+  // ── Bank Alliances (app/finance/bank-alliances/page.tsx) ──────────────
+  // Card-discount claims page under Finance → Hospitality. Admin/CEO and
+  // Finance & Tax managers have it by default; use Show / Hide here to grant
+  // or block a specific person. Hide always wins. Manage needs View.
+  { key: "bank_alliances.view",   label: "View Bank Alliances",   page: "Bank Alliances", tip: "Open the page and see all claims, shares and payments. Default: Admin/CEO and Finance & Tax managers. Show = grant, Hide = block." },
+  { key: "bank_alliances.manage", label: "Manage Bank Alliances", page: "Bank Alliances", tip: "Upload bank files, change shares, send claims and record payments. Needs View as well. Default: Admin/CEO and Finance & Tax managers." },
+
   // ── Finance – Imperial Footwear tabs (app/finance/imperial/page.tsx) ──
   // Each widget controls one tab on the Imperial Footwear finance page.
   // Finance Overview is the cash-position / daily-position / budgets tab.
