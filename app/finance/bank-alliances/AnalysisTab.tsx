@@ -17,7 +17,7 @@ type Data = {
 
 const FUNNEL: Record<string, string> = {
   counted: "Counted — claimed from banks", declined: "Declined by the bank", not_availed: "Offer not availed (no discount)",
-  voided: "Voided / cancelled", no_discount: "Authorised but zero discount",
+  voided: "Voided / cancelled", no_approval: "No approval code — not claimed", no_discount: "Authorised but zero discount",
 };
 
 // Bars are scaled by the largest value in the series (display scaling only).

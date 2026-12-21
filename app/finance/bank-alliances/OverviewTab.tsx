@@ -136,9 +136,9 @@ export default function OverviewTab({ month, canManage, tick, onChanged, onGoto,
       )}
 
       {ex.no_apr_code && ex.no_apr_code.length > 0 && (
-        <Panel title="Approved without an approval code" right={<span style={{ fontSize: 12, color: COLOURS.SLATE }}>Still claimed — worth a check if a bank queries them</span>}>
+        <Panel title="No approval code — NOT claimed" right={<span style={{ fontSize: 12, color: COLOURS.SLATE }}>Left out of every claim: no approval code means not approved</span>}>
           <Table
-            head={["Bank", "Swipes", "Possible repeats", "Discount", "Bank owes"]}
+            head={["Bank", "Swipes", "Possible repeats", "Discount", "Left out (bank share)"]}
             right={[1, 2, 3, 4]}
             rows={ex.no_apr_code.map((n) => [n.bank_short, int(n.swipes), int(n.likely_duplicates), pkr(n.discount), pkr(n.bank_owes)])}
           />

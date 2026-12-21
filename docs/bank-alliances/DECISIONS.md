@@ -79,3 +79,10 @@ After the real upload, the Overview must match these (voids cancelled).
 - Preview before saving: up to N swipes touched and the bank-owes change (`ba_share_preview`, calculated in the database).
 - Swipes with no share valid on their date show as exceptions ("alliance ended, not started, or not set") and are not claimed.
 - Admin changing a share after a claim exists does NOT alter the existing claim; cancel and regenerate it.
+
+
+## No approval code = not claimed (21/12/2026, Khuram)
+- Swipes whose approval code reads "null" or is blank are NOT approved and NOT eligible for discount or claim. They get status `no_approval` and are left out of every claim and total (migration 306j). This replaces the earlier decision (306f) to keep them claimed with a warning.
+- They stay in the data (nothing deleted). The Overview box "No approval code — NOT claimed" lists them per bank so they can be checked.
+- November 2026: 46 swipes, PKR 58,634 of bank share, left out. Banks owe PKR 5,580,597 after this change.
+- Nimra's reconciliation (21/12/2026): her file differs from the app by voided swipes (she kept 3 voided originals, PKR 7,877) and one HBL Jhang gap (about PKR 101,102) still being traced.
