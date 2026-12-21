@@ -1,0 +1,4 @@
+-- 306k (record only, already applied live via ba_update_share on 21/12/2026, logged in ba_share_rule_log)
+-- Allied (ABL) Baranh group: 80% -> 70%  (rule 4a2b8c1a-41d0-4984-8fce-ceb1a314182e)
+-- Allied (ABL) Haute Dolci group: 70% -> 80% (rule 85cf2953-3409-427f-954b-b091ab8c9457)
+-- K&K Jhang (70%) and Elysian (70%) unchanged. Confirmed by Khuram. Rules run from 01/01/2026, open-ended.

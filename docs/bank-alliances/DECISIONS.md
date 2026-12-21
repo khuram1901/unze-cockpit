@@ -86,3 +86,6 @@ After the real upload, the Overview must match these (voids cancelled).
 - They stay in the data (nothing deleted). The Overview box "No approval code — NOT claimed" lists them per bank so they can be checked.
 - November 2026: 46 swipes, PKR 58,634 of bank share, left out. Banks owe PKR 5,580,597 after this change.
 - Nimra's reconciliation (21/12/2026): her file differs from the app by voided swipes (she kept 3 voided originals, PKR 7,877) and one HBL Jhang gap (about PKR 101,102) still being traced.
+
+## Allied shares changed (21/12/2026, Khuram - confirmed)
+- ABL Baranh restaurants 70% (was 80%); ABL Haute Dolci 80% (was 70%); ABL K&K Jhang 70% and Elysian 70% unchanged. Applied before any claim existed. November bank total after this: PKR 5,521,706 (ABL 1,819,554). Numbers to be re-checked against Nimra's working before claims are generated.
