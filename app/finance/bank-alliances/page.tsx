@@ -29,6 +29,7 @@ export default function BankAlliancesPage() {
 
   const [months, setMonths] = useState<string[] | null>(null);
   const [month, setMonth] = useState("");
+  const [listMonth, setListMonth] = useState(""); // "" = all months (Claims and Upload history tabs)
   const [canManage, setCanManage] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [tab, setTab] = useState("overview");
@@ -86,9 +87,10 @@ export default function BankAlliancesPage() {
               }}>{t.label}</button>
             ))}
           </div>
-          {cur.needsMonth && months && months.length > 0 && (
-            <select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Month"
+          {months && months.length > 0 && (
+            <select value={cur.needsMonth ? month : listMonth} onChange={(e) => (cur.needsMonth ? setMonth(e.target.value) : setListMonth(e.target.value))} aria-label="Month"
               style={{ marginLeft: isMobile ? 0 : "auto", padding: "7px 12px", borderRadius: RADII.PILL, border: `1px solid ${COLOURS.HAIRLINE}`, fontSize: 13, background: COLOURS.CARD, color: COLOURS.NAVY }}>
+              {!cur.needsMonth && <option value="">All months</option>}
               {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
             </select>
           )}
@@ -99,11 +101,11 @@ export default function BankAlliancesPage() {
         {months !== null && (
           <>
             {tab === "overview" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <OverviewTab month={month} canManage={canManage} tick={tick} onChanged={() => changed()} onGoto={setTab} toast={toast} />)}
-            {tab === "claims" && <ClaimsTab canManage={canManage} tick={tick} onChanged={() => changed()} toast={toast} />}
+            {tab === "claims" && <ClaimsTab canManage={canManage} month={listMonth} tick={tick} onChanged={() => changed()} toast={toast} />}
             {tab === "branches" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <BranchesTab month={month} tick={tick} />)}
             {tab === "analysis" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <AnalysisTab month={month} tick={tick} />)}
             {tab === "shares" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <SharesTab month={month} canManage={canManage} isAdmin={isAdmin} tick={tick} onChanged={() => changed()} toast={toast} />)}
-            {tab === "uploads" && <UploadsTab tick={tick} />}
+            {tab === "uploads" && <UploadsTab tick={tick} month={listMonth} />}
           </>
         )}
       </main>

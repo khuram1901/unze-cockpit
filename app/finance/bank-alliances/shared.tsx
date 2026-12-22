@@ -144,7 +144,8 @@ export async function downloadClaim(claimId: string, fallbackName: string): Prom
 // ── Types returned by the ba_* functions ─────────────────────────────────────
 export type BankRow = {
   bank_id: string; name: string; short_name: string; swipes: number; bill: number; discount: number; bank_owes: number; we_carry: number;
-  claim_id: string | null; claim_no: string | null; claim_status: string | null; claim_total: number | null; paid_total: number | null; sent_at: string | null;
+  paid_total: number;
+  claims: { claim_id: string; claim_no: string; group_code: string | null; group_label: string | null; status: string; total: number; paid: number; sent_at: string | null }[];
 };
 export type Overview = {
   month: string;
@@ -156,7 +157,7 @@ export type Overview = {
   funnel: Record<string, { swipes: number; bill: number }>;
 };
 export type ClaimRow = {
-  id: string; claim_no: string; month: string; bank_short: string; bank_name: string; status: string; line_count: number;
+  id: string; claim_no: string; month: string; bank_short: string; bank_name: string; group_code: string | null; group_label: string | null; status: string; line_count: number;
   discount_total: number; bank_total: number; our_total: number; paid_total: number; balance: number;
   generated_at: string; sent_at: string | null; sent_to: string[] | null; last_reminder_at: string | null; days_since_sent: number | null; overdue: boolean;
 };

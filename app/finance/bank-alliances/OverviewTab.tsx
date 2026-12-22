@@ -37,7 +37,7 @@ export default function OverviewTab({ month, canManage, tick, onChanged, onGoto,
   if (err) return <ErrorBanner message={err} onRetry={load} />;
   if (!ov || !ex) return <SkeletonRows count={5} />;
 
-  const hasClaims = ov.banks.some((b) => b.claim_id);
+  const hasClaims = ov.banks.some((b) => b.claims.length > 0);
   const issues = ex.issues;
 
   async function generate() {
@@ -66,8 +66,8 @@ export default function OverviewTab({ month, canManage, tick, onChanged, onGoto,
         <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
           {step(1, "Upload the bank files", ov.uploads.length > 0, ov.uploads.length ? `${ov.uploads.length} file(s) loaded` : "None yet")}
           {step(2, "Confirm the shares", !!ov.confirmed, ov.confirmed ? `By ${ov.confirmed.by.split("@")[0]}, ${formatDateTimeUK(ov.confirmed.at)}` : "Check each bank's % first")}
-          {step(3, "Generate the claims", hasClaims, hasClaims ? "Claims ready" : "One file per bank")}
-          {step(4, "Send & track payment", ov.banks.some((b) => b.claim_status && b.claim_status !== "draft"), "Claims tab")}
+          {step(3, "Generate the claims", hasClaims, hasClaims ? "Claims ready" : "One file per bank per company")}
+          {step(4, "Send & track payment", ov.banks.some((b) => b.claims.some((c) => c.status !== "draft")), "Claims tab")}
         </div>
         {canManage && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 14 }}>
@@ -110,7 +110,7 @@ export default function OverviewTab({ month, canManage, tick, onChanged, onGoto,
           empty="No data for this month yet — upload the bank files."
           rows={ov.banks.map((b) => [
             <strong key="n">{b.short_name}</strong>, int(b.swipes), pkr(b.discount), pkr(b.bank_owes), pkr(b.we_carry),
-            b.claim_status ? <span key="c" style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><StatusChip status={b.claim_status} /><span style={{ fontSize: 12, color: COLOURS.SLATE }}>{b.claim_no}</span></span> : <span key="c" style={{ color: COLOURS.SLATE }}>—</span>,
+            b.claims.length ? <div key="c" style={{ display: "grid", gap: 4 }}>{b.claims.map((c) => <span key={c.claim_id} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}><StatusChip status={c.status} /><span style={{ fontSize: 12, color: COLOURS.SLATE }}>{c.group_label ?? c.claim_no}</span></span>)}</div> : <span key="c" style={{ color: COLOURS.SLATE }}>—</span>,
           ])}
         />
       </Panel>

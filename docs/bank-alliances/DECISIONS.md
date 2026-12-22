@@ -93,3 +93,9 @@ After the real upload, the Overview must match these (voids cancelled).
 ## Several emails per bank (22/12/2026, Khuram)
 - A bank can have many contacts. The "Add contact(s)" form accepts several emails at once (commas, spaces or new lines); one contact row is saved per email, duplicates for the same bank are skipped. No database change.
 - The Send dialog now ticks every saved contact by default (all / none links to change it). Up to 25 recipients per send. Replies go to the sender.
+
+## One claim per bank per company (22/12/2026, Khuram)
+- The bank file (invoice) is no longer one per bank with every brand merged. There is one claim and one Excel file per BANK per COMPANY per month: Baranh, Haute Dolci, K&K Jhang, and Elysian Sweets (Elysian is its own file; merge with Jhang only if Khuram says so). Claim numbers look like BA-202611-ABL-HD. Migration 306l; ba_claims.group_code; unique per bank+month+company.
+- Each file's sheets and SUMMARY only contain that company's branches and show the Company name. File name includes the company. Email subject and body name the company.
+- November 2026 regenerated (drafts only, nothing sent): 19 claims, total PKR 5,521,705.71 (ties to the swipes).
+- Month filter now on every tab: Claims and Upload history have an "All months" option; the other tabs use the month selector. Older months can be uploaded (the month comes from the file's From date). Share rules currently start 01/01/2026 - anything older needs a share with an earlier start date first.

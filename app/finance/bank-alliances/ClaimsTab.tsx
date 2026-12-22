@@ -17,8 +17,8 @@ type Detail = {
 
 const EVENT_TEXT: Record<string, string> = { generated: "Claim generated", sent: "Sent to bank", resent: "Reminder sent", payment: "Payment recorded", payment_voided: "Payment voided", cancelled: "Claim cancelled" };
 
-export default function ClaimsTab({ canManage, tick, onChanged, toast }: {
-  canManage: boolean; tick: number; onChanged: () => void; toast: (m: string, t?: "success" | "error" | "info" | "warning") => void;
+export default function ClaimsTab({ canManage, month, tick, onChanged, toast }: {
+  canManage: boolean; month: string; tick: number; onChanged: () => void; toast: (m: string, t?: "success" | "error" | "info" | "warning") => void;
 }) {
   const [rows, setRows] = useState<ClaimRow[] | null>(null);
   const [sum, setSum] = useState<ClaimsSummary | null>(null);
@@ -32,11 +32,11 @@ export default function ClaimsTab({ canManage, tick, onChanged, toast }: {
   const load = useCallback(async () => {
     setErr("");
     try {
-      const [a, b] = await Promise.all([getJson<ClaimRow[]>("claims"), getJson<ClaimsSummary>("claims_summary")]);
+      const [a, b] = await Promise.all([getJson<ClaimRow[]>("claims", month ? { month } : {}), getJson<ClaimsSummary>("claims_summary", month ? { month } : {})]);
       setRows(a.data); setSum(b.data);
     }
     catch (e) { setErr(e instanceof Error ? e.message : "Failed to load"); }
-  }, []);
+  }, [month]);
   useEffect(() => { void load(); }, [load, tick]);
 
   const loadDetail = useCallback(async (id: string) => {
@@ -47,7 +47,7 @@ export default function ClaimsTab({ canManage, tick, onChanged, toast }: {
   const reload = () => { onChanged(); void load(); if (open) void loadDetail(open); };
 
   async function download(c: ClaimRow) {
-    try { await downloadClaim(c.id, `${c.bank_short} ${c.month}.xlsx`); }
+    try { await downloadClaim(c.id, `${c.bank_short} ${c.group_label ?? ""} ${c.month}.xlsx`); }
     catch (e) { toast(e instanceof Error ? e.message : "Download failed", "error"); }
   }
   async function cancel(c: ClaimRow) {
@@ -72,8 +72,8 @@ export default function ClaimsTab({ canManage, tick, onChanged, toast }: {
         <Kpi label="Overdue (30+ days)" value={int(sum.overdue_count)} sub={pkr(sum.overdue_balance)} tone={sum.overdue_count ? "bad" : "good"} />
         <Kpi label="Drafts not yet sent" value={int(sum.draft_count)} tone={sum.draft_count ? "warn" : undefined} />
       </div>
-      <Panel title="Claims to banks">
-        {rows.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: COLOURS.SLATE }}>No claims yet. Upload files, confirm shares, then generate claims from the Overview.</p> : (
+      <Panel title={month ? `Claims to banks — ${monthLabel(month)}` : "Claims to banks — all months"}>
+        {rows.length === 0 ? <p style={{ margin: 0, fontSize: 13, color: COLOURS.SLATE }}>{month ? "No claims for this month." : "No claims yet."} Upload files, confirm shares, then generate claims from the Overview.</p> : (
           <Scroll>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
               <thead>
@@ -85,7 +85,7 @@ export default function ClaimsTab({ canManage, tick, onChanged, toast }: {
                 {rows.map((c) => (
                   <React.Fragment key={c.id}>
                     <tr style={{ cursor: "pointer" }} onClick={() => setOpen(open === c.id ? null : c.id)}>
-                      <td style={cell}><strong>{c.bank_short}</strong><div style={{ fontSize: 11.5, color: COLOURS.SLATE }}>{c.claim_no}</div></td>
+                      <td style={cell}><strong>{c.bank_short}</strong>{c.group_label ? <span style={{ fontWeight: 600, color: COLOURS.NAVY }}> · {c.group_label}</span> : null}<div style={{ fontSize: 11.5, color: COLOURS.SLATE }}>{c.claim_no}</div></td>
                       <td style={cell}>{monthLabel(c.month)}</td>
                       <td style={cell}><StatusChip status={c.status} overdue={c.overdue} /></td>
                       <td style={{ ...cell, textAlign: "right" }}>{pkr(c.bank_total)}</td>
@@ -174,14 +174,14 @@ function SendModal({ claim, onClose, onDone, toast }: { claim: ClaimRow; onClose
 
   async function send() {
     if (!to.length) { toast("Pick or type at least one recipient.", "error"); return; }
-    if (!(await confirm(`This sends a REAL email to ${to.join(", ")} with the ${claim.bank_short} claim attached (${pkr(claim.bank_total)}). Send it?`))) return;
+    if (!(await confirm(`This sends a REAL email to ${to.join(", ")} with the ${claim.bank_short}${claim.group_label ? ` ${claim.group_label}` : ""} claim attached (${pkr(claim.bank_total)}). Send it?`))) return;
     setBusy(true);
     try { await postAction("send_claim", { claim_id: claim.id, to, message: msg }); onDone(); }
     catch (e) { toast(e instanceof Error ? e.message : "Failed", "error"); setBusy(false); }
   }
 
   return (
-    <Modal title={`${reminder ? "Send reminder" : "Send claim"} — ${claim.bank_short} ${monthLabel(claim.month)}`} onClose={onClose}>
+    <Modal title={`${reminder ? "Send reminder" : "Send claim"} — ${claim.bank_short}${claim.group_label ? ` · ${claim.group_label}` : ""} ${monthLabel(claim.month)}`} onClose={onClose}>
       {element}
       <p style={{ fontSize: 13, color: COLOURS.SLATE, marginTop: 0 }}>The Excel file ({pkr(claim.bank_total)}) is attached automatically. Replies go to you.</p>
       <label style={labelStyle}>Bank contacts <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>
@@ -224,7 +224,7 @@ function PayModal({ claim, onClose, onDone, toast }: { claim: ClaimRow; onClose:
     catch (e) { toast(e instanceof Error ? e.message : "Failed", "error"); setBusy(false); }
   }
   return (
-    <Modal title={`Record payment — ${claim.bank_short} ${monthLabel(claim.month)}`} onClose={onClose}>
+    <Modal title={`Record payment — ${claim.bank_short}${claim.group_label ? ` · ${claim.group_label}` : ""} ${monthLabel(claim.month)}`} onClose={onClose}>
       <p style={{ fontSize: 13, color: COLOURS.SLATE, marginTop: 0 }}>Outstanding: <strong style={{ color: COLOURS.NAVY }}>{pkr(claim.balance)}</strong></p>
       <label style={labelStyle}>Amount received (PKR)</label>
       <input style={inputStyle} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />

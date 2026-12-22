@@ -58,10 +58,10 @@ export async function GET(request: NextRequest) {
     case "exceptions": res = await db.rpc("ba_month_exceptions", { p_month: month }); break;
     case "analysis":   res = await db.rpc("ba_month_analysis", { p_month: month }); break;
     case "shares":     res = await db.rpc("ba_month_shares_in_use", { p_month: month }); break;
-    case "uploads":    res = await db.rpc("ba_uploads_list"); break;
+    case "uploads":    res = await db.rpc("ba_uploads_list", { p_month: MONTH_RE.test(month) ? month : null }); break;
     case "config":     res = await db.rpc("ba_config"); break;
     case "share_log":  res = await db.rpc("ba_share_log", { p_limit: 60 }); break;
-    case "claims_summary": res = await db.rpc("ba_claims_summary"); break;
+    case "claims_summary": res = await db.rpc("ba_claims_summary", { p_month: MONTH_RE.test(month) ? month : null }); break;
     case "claims":     res = await db.rpc("ba_claim_list", { p_month: MONTH_RE.test(month) ? month : null }); break;
     case "claim": {
       const id = sp.get("id") ?? "";
@@ -213,16 +213,17 @@ export async function POST(request: NextRequest) {
       if (detail.claim.status === "paid") return fail("This claim is already fully paid.", 409);
 
       const xlsx = await buildClaimWorkbook(detail);
-      const fileName = claimFileName(detail.claim.bank_short, detail.claim.month);
+      const fileName = claimFileName(detail.claim.bank_short, detail.claim.month, detail.claim.group_label);
       const reminder = detail.claim.status !== "draft";
       const mon = new Date(detail.claim.month + "T00:00:00Z").toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
       const total = Number(detail.claim.bank_total).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const note = s(body.message);
       const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
-      const subject = `${reminder ? "Reminder: " : ""}Card discount reimbursement ${mon} — ${detail.claim.bank_name} (${detail.claim.claim_no})`;
+      const co = detail.claim.group_label ?? "";
+      const subject = `${reminder ? "Reminder: " : ""}Card discount reimbursement ${mon}${co ? ` — ${co}` : ""} — ${detail.claim.bank_name} (${detail.claim.claim_no})`;
       const html = `<div style="font-family:system-ui,sans-serif;font-size:14px;color:#0F1720;line-height:1.6">
 <p>Dear Sir/Madam,</p>
-<p>${reminder ? "This is a reminder regarding" : "Please find attached"} our claim for the card-discount share due from ${esc(detail.claim.bank_name)} for <b>${esc(mon)}</b>.</p>
+<p>${reminder ? "This is a reminder regarding" : "Please find attached"} our claim for the card-discount share due from ${esc(detail.claim.bank_name)}${co ? ` on <b>${esc(co)}</b>` : ""} for <b>${esc(mon)}</b>.</p>
 <p>Claim reference: <b>${esc(detail.claim.claim_no)}</b><br>Amount due: <b>PKR ${total}</b></p>
 <p>The attached workbook lists every transaction by branch, with a summary sheet. Kindly arrange payment and confirm by reply.</p>
 ${note ? `<p>${esc(note)}</p>` : ""}

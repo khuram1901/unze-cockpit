@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   if (!detail?.claim) return Response.json({ error: "Claim not found" }, { status: 404 });
 
   const buf = await buildClaimWorkbook(detail);
-  const name = claimFileName(detail.claim.bank_short, detail.claim.month);
+  const name = claimFileName(detail.claim.bank_short, detail.claim.month, detail.claim.group_label);
   return new Response(new Uint8Array(buf), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

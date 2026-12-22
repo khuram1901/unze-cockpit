@@ -13,7 +13,7 @@ type Branch = {
   bank_amount: number; our_amount: number; lines: Line[] | null;
 };
 export type ClaimDetail = {
-  claim: { claim_no: string; month: string; bank_name: string; bank_short: string; bank_total: number };
+  claim: { claim_no: string; month: string; bank_name: string; bank_short: string; bank_total: number; group_label?: string | null };
   branches: Branch[];
 };
 
@@ -41,7 +41,9 @@ export async function buildClaimWorkbook(d: ClaimDetail): Promise<Buffer> {
     const ws = wb.addWorksheet(sheetName(b.branch_name, used));
     ws.getCell("A1").value = "Bank Name"; ws.getCell("B1").value = d.claim.bank_name;
     ws.getCell("A2").value = "Branch";    ws.getCell("B2").value = b.branch_name;
-    for (const c of ["A1", "B1", "A2", "B2"]) { ws.getCell(c).font = bold; ws.getCell(c).border = box; }
+    const hdr = ["A1", "B1", "A2", "B2"];
+    if (d.claim.group_label) { ws.getCell("A3").value = "Company"; ws.getCell("B3").value = d.claim.group_label; hdr.push("A3", "B3"); }
+    for (const c of hdr) { ws.getCell(c).font = bold; ws.getCell(c).border = box; }
 
     const heads = ["DATE& TIME", "Card Number", "Apr Code", "Bill Amount", "Discount", "DISCOUNT %", "Pre-tax Amount", "Tax",
       "Actual Amount", "BANK SHARE %", "BANK SHARE", "MERCHANT SHARE %", "MERCHANT SHARE"];
@@ -88,13 +90,19 @@ export async function buildClaimWorkbook(d: ClaimDetail): Promise<Buffer> {
   sm.getCell(`A${r}`).value = "Grand Total"; sm.getCell(`A${r}`).font = bold; sm.getCell(`A${r}`).border = box;
   sm.getCell(`B${r}`).value = d.claim.bank_total; sm.getCell(`B${r}`).numFmt = ACC; sm.getCell(`B${r}`).font = bold; sm.getCell(`B${r}`).border = box;
   sm.getColumn(1).width = 28; sm.getColumn(2).width = 22;
+  sm.getCell("D1").value = "Bank Name"; sm.getCell("E1").value = d.claim.bank_name;
+  if (d.claim.group_label) { sm.getCell("D2").value = "Company"; sm.getCell("E2").value = d.claim.group_label; }
+  sm.getCell("D3").value = "Claim reference"; sm.getCell("E3").value = d.claim.claim_no;
+  for (const c of ["D1", "E1", "D2", "E2", "D3", "E3"]) sm.getCell(c).font = bold;
+  sm.getColumn(4).width = 18; sm.getColumn(5).width = 40;
 
   const out = await wb.xlsx.writeBuffer();
   return Buffer.from(out as ArrayBuffer);
 }
 
-export function claimFileName(shortName: string, month: string): string {
+export function claimFileName(shortName: string, month: string, groupLabel?: string | null): string {
   const d = new Date(month + "T00:00:00Z");
   const mon = d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
-  return `${shortName} ${mon}-${d.getUTCFullYear()} Unze Bank Alliance Claim.xlsx`;
+  const co = groupLabel ? ` ${groupLabel.replace(/[^A-Za-z0-9 ]/g, "").trim()}` : "";
+  return `${shortName}${co} ${mon}-${d.getUTCFullYear()} Unze Bank Alliance Claim.xlsx`;
 }

@@ -145,18 +145,18 @@ export function UploadPanel({ onChanged, toast, onClose }: {
   );
 }
 
-export default function UploadsTab({ tick }: { tick: number }) {
+export default function UploadsTab({ tick, month }: { tick: number; month: string }) {
   const [list, setList] = useState<UploadRow[] | null>(null);
   const [err, setErr] = useState("");
   const load = useCallback(async () => {
     setErr("");
-    try { setList((await getJson<UploadRow[]>("uploads")).data); } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
-  }, []);
+    try { setList((await getJson<UploadRow[]>("uploads", month ? { month } : {})).data); } catch (e) { setErr(e instanceof Error ? e.message : "Failed"); }
+  }, [month]);
   useEffect(() => { void load(); }, [load, tick]);
   if (err) return <ErrorBanner message={err} onRetry={load} />;
   return (
     <>
-      <Panel title="Uploaded files">
+      <Panel title={month ? `Uploaded files — ${monthLabel(month)}` : "Uploaded files — all months"}>
         {!list ? <SkeletonRows count={3} /> : (
           <Table
             head={["Month", "Portal user", "Period", "Rows", "Status", "Uploaded"]}
