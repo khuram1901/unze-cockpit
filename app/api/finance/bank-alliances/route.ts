@@ -160,12 +160,22 @@ export async function POST(request: NextRequest) {
       return error ? fail(error.message, 500) : Response.json({ data: { ok: true } });
     }
     case "add_contact": {
-      if (!UUID_RE.test(s(body.bank_id)) || !s(body.name) || !EMAIL_RE.test(s(body.email))) return fail("Enter a name and a valid email.");
-      const { error } = await db.from("ba_bank_contacts").insert({
-        bank_id: s(body.bank_id), name: s(body.name), email: s(body.email).toLowerCase(), role: s(body.role) || null,
-        is_primary: body.is_primary === true, active: true,
-      });
-      return error ? fail(error.message, 500) : Response.json({ data: { ok: true } });
+      // One or more emails in one go (comma, semicolon, space or new line). One contact row per email.
+      const emails = Array.from(new Set(s(body.email).split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean)));
+      if (!UUID_RE.test(s(body.bank_id)) || !s(body.name) || !emails.length) return fail("Enter a name and at least one valid email.");
+      const bad = emails.filter((e) => !EMAIL_RE.test(e));
+      if (bad.length) return fail(`Not a valid email: ${bad.join(", ")}`);
+      if (emails.length > 25) return fail("Add at most 25 emails at a time.");
+      const { data: existing, error: eErr } = await db.from("ba_bank_contacts").select("email").eq("bank_id", s(body.bank_id)).eq("active", true);
+      if (eErr) return fail(eErr.message, 500);
+      const have = new Set((existing ?? []).map((r: { email: string }) => r.email.toLowerCase()));
+      const fresh = emails.filter((e) => !have.has(e));
+      if (!fresh.length) return fail("Those emails are already saved for this bank.", 409);
+      const { error } = await db.from("ba_bank_contacts").insert(fresh.map((email, i) => ({
+        bank_id: s(body.bank_id), name: s(body.name), email, role: s(body.role) || null,
+        is_primary: body.is_primary === true && i === 0, active: true,
+      })));
+      return error ? fail(error.message, 500) : Response.json({ data: { ok: true, added: fresh.length, skipped: emails.length - fresh.length } });
     }
     case "remove_contact": {
       if (!UUID_RE.test(s(body.contact_id))) return fail("Bad request");
@@ -191,7 +201,7 @@ export async function POST(request: NextRequest) {
       const claimId = s(body.claim_id);
       if (!UUID_RE.test(claimId)) return fail("Bad request");
       const to = Array.isArray(body.to) ? (body.to as unknown[]).map(s).filter(Boolean) : [];
-      if (!to.length || to.length > 10 || !to.every((e) => EMAIL_RE.test(e))) return fail("Enter one or more valid recipient emails.");
+      if (!to.length || to.length > 25 || !to.every((e) => EMAIL_RE.test(e))) return fail("Enter one or more valid recipient emails.");
       const apiKey = process.env.RESEND_API_KEY;
       if (!apiKey) return fail("Email is not configured (RESEND_API_KEY).", 500);
 

@@ -89,3 +89,7 @@ After the real upload, the Overview must match these (voids cancelled).
 
 ## Allied shares changed (21/12/2026, Khuram - confirmed)
 - ABL Baranh restaurants 70% (was 80%); ABL Haute Dolci 80% (was 70%); ABL K&K Jhang 70% and Elysian 70% unchanged. Applied before any claim existed. November bank total after this: PKR 5,521,706 (ABL 1,819,554). Numbers to be re-checked against Nimra's working before claims are generated.
+
+## Several emails per bank (22/12/2026, Khuram)
+- A bank can have many contacts. The "Add contact(s)" form accepts several emails at once (commas, spaces or new lines); one contact row is saved per email, duplicates for the same bank are skipped. No database change.
+- The Send dialog now ticks every saved contact by default (all / none links to change it). Up to 25 recipients per send. Replies go to the sender.

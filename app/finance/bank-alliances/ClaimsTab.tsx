@@ -163,7 +163,7 @@ function SendModal({ claim, onClose, onDone, toast }: { claim: ClaimRow; onClose
         const d = (await getJson<Detail>("claim", { id: claim.id })).data;
         setContacts(d.contacts);
         const init: Record<string, boolean> = {};
-        d.contacts.forEach((c) => { init[c.email] = c.is_primary; });
+        d.contacts.forEach((c) => { init[c.email] = true; });
         setPicked(init);
       } catch { setContacts([]); }
     })();
@@ -184,7 +184,10 @@ function SendModal({ claim, onClose, onDone, toast }: { claim: ClaimRow; onClose
     <Modal title={`${reminder ? "Send reminder" : "Send claim"} — ${claim.bank_short} ${monthLabel(claim.month)}`} onClose={onClose}>
       {element}
       <p style={{ fontSize: 13, color: COLOURS.SLATE, marginTop: 0 }}>The Excel file ({pkr(claim.bank_total)}) is attached automatically. Replies go to you.</p>
-      <label style={labelStyle}>Bank contacts</label>
+      <label style={labelStyle}>Bank contacts <span style={{ textTransform: "none", letterSpacing: 0, fontWeight: 400 }}>
+        <button type="button" onClick={() => { const a: Record<string, boolean> = {}; (contacts ?? []).forEach((c) => { a[c.email] = true; }); setPicked(a); }} style={{ background: "none", border: "none", color: COLOURS.SLATE, cursor: "pointer", fontSize: 12, textDecoration: "underline" }}>all</button>
+        {" · "}
+        <button type="button" onClick={() => setPicked({})} style={{ background: "none", border: "none", color: COLOURS.SLATE, cursor: "pointer", fontSize: 12, textDecoration: "underline" }}>none</button></span></label>
       {contacts === null ? <p style={{ fontSize: 13 }}>Loading…</p> : contacts.length === 0 ? <p style={{ fontSize: 13, color: COLOURS.AMBER, margin: "0 0 8px" }}>No contacts saved for {claim.bank_short} yet — type an email below (add contacts in the Shares tab).</p> : (
         <div style={{ display: "grid", gap: 6, marginBottom: 8 }}>
           {contacts.map((c) => (

@@ -299,15 +299,15 @@ function BanksPanel({ cfg, canManage, onDone, toast }: { cfg: Config; canManage:
       {canManage && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: 20, marginTop: 18 }}>
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: COLOURS.NAVY, marginBottom: 6 }}>Add a contact</div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: COLOURS.NAVY, marginBottom: 6 }}>Add contact(s)</div>
             <select style={inputStyle} value={nc.bank_id} onChange={(e) => setNc({ ...nc, bank_id: e.target.value })}>
               <option value="">Bank…</option>{cfg.banks.map((b) => <option key={b.id} value={b.id}>{b.short_name}</option>)}
             </select>
-            <input style={{ ...inputStyle, marginTop: 8 }} placeholder="Name" value={nc.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} />
-            <input style={{ ...inputStyle, marginTop: 8 }} placeholder="Email" value={nc.email} onChange={(e) => setNc({ ...nc, email: e.target.value })} />
+            <input style={{ ...inputStyle, marginTop: 8 }} placeholder="Name or team (used for every email entered)" value={nc.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} />
+            <textarea style={{ ...inputStyle, marginTop: 8, minHeight: 64, fontFamily: "inherit" }} placeholder="Email address(es) — add several at once, separated by commas or new lines" value={nc.email} onChange={(e) => setNc({ ...nc, email: e.target.value })} />
             <input style={{ ...inputStyle, marginTop: 8 }} placeholder="Role (optional)" value={nc.role} onChange={(e) => setNc({ ...nc, role: e.target.value })} />
             <div style={{ marginTop: 8 }}><Btn small disabled={!nc.bank_id || !nc.name || !nc.email}
-              onClick={() => run(() => postAction("add_contact", { ...nc, is_primary: !cfg.contacts.some((c) => c.bank_id === nc.bank_id) }), "Contact added.", () => setNc({ bank_id: "", name: "", email: "", role: "" }))}>Add contact</Btn></div>
+              onClick={() => run(() => postAction("add_contact", { ...nc, is_primary: !cfg.contacts.some((c) => c.bank_id === nc.bank_id) }), "Contact(s) added.", () => setNc({ bank_id: "", name: "", email: "", role: "" }))}>Add contact(s)</Btn></div>
           </div>
           <div>
             <div style={{ fontSize: 12, fontWeight: 600, color: COLOURS.NAVY, marginBottom: 6 }}>Add a new bank</div>
