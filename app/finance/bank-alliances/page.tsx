@@ -11,11 +11,13 @@ import ClaimsTab from "./ClaimsTab";
 import BranchesTab from "./BranchesTab";
 import AnalysisTab from "./AnalysisTab";
 import SharesTab from "./SharesTab";
+import TrackerTab from "./TrackerTab";
 import UploadsTab, { UploadPanel } from "./UploadsTab";
 
 const TABS: { key: string; label: string; needsMonth: boolean }[] = [
   { key: "overview", label: "Overview", needsMonth: true },
   { key: "claims", label: "Claims & payments", needsMonth: false },
+  { key: "tracker", label: "Receivables tracker", needsMonth: false },
   { key: "branches", label: "Branches", needsMonth: true },
   { key: "analysis", label: "Sales analysis", needsMonth: true },
   { key: "shares", label: "Shares & banks", needsMonth: true },
@@ -102,6 +104,7 @@ export default function BankAlliancesPage() {
           <>
             {tab === "overview" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <OverviewTab month={month} canManage={canManage} tick={tick} onChanged={() => changed()} onGoto={setTab} toast={toast} />)}
             {tab === "claims" && <ClaimsTab canManage={canManage} month={listMonth} tick={tick} onChanged={() => changed()} toast={toast} />}
+            {tab === "tracker" && <TrackerTab canManage={canManage} month={listMonth} tick={tick} onChanged={() => changed()} toast={toast} />}
             {tab === "branches" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <BranchesTab month={month} tick={tick} />)}
             {tab === "analysis" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <AnalysisTab month={month} tick={tick} />)}
             {tab === "shares" && (noData ? <EmptyState canManage={canManage} onUpload={() => setShowUpload(true)} /> : month && <SharesTab month={month} canManage={canManage} isAdmin={isAdmin} tick={tick} onChanged={() => changed()} toast={toast} />)}

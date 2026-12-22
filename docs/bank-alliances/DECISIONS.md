@@ -99,3 +99,15 @@ After the real upload, the Overview must match these (voids cancelled).
 - Each file's sheets and SUMMARY only contain that company's branches and show the Company name. File name includes the company. Email subject and body name the company.
 - November 2026 regenerated (drafts only, nothing sent): 19 claims, total PKR 5,521,705.71 (ties to the swipes).
 - Month filter now on every tab: Claims and Upload history have an "All months" option; the other tabs use the month selector. Older months can be uploaded (the month comes from the file's From date). Share rules currently start 01/01/2026 - anything older needs a share with an earlier start date first.
+
+## Receivables tracker, reminders and task lock (22/12/2026, Khuram) - migration 307
+- New tab "Receivables tracker": per claim - invoiced, received, outstanding, days out (counted from the day the claim was sent), status, next step; "Record receipt" uses the existing payment form (part-payments allowed). Month filter applies.
+- Daily job 09:00 PKT (`/api/cron/bank-claims-followup`, decisions made by `ba_followup_plan()` in Supabase):
+  - Day 30: first reminder email to the bank contacts (claim workbook attached) AND the chase task goes live for the owner. Then a reminder to the bank every Monday morning until paid.
+  - Task owner nudged by email every 3 days.
+  - Day 45: escalation email to the owner's manager. 7 days after that: a Critical task + email for the HOD showing amount and bank (appears on their dashboard/tasks).
+  - Owner = Nimra (nimra@baranh.pk), manager = Hamza Mumtaz, HOD = Kamran Saleem. Stored in `ba_followup_config` (days and people editable there).
+- Task lock: tasks with source_type `bank_claim` / `bank_claim_hod` cannot be submitted, completed, cancelled, deleted or detached by hand while the claim has money outstanding (DB trigger `tasks_ba_claim_guard`). They close by themselves when the claim becomes paid (or cancel if the claim is cancelled) via trigger `ba_claims_close_tasks`. If a payment is voided, the next daily run creates a fresh task.
+- The task is created when it goes live (day 30), not at send time. The tracker shows the "starts on" date from day 0.
+- Banks with no contacts saved are skipped for the bank reminder (logged in the cron result) - add contacts before sending claims.
+- Tested in a rolled-back transaction: manual complete/submit/delete blocked, part payment keeps task open, full payment completes it.

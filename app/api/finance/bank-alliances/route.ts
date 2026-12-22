@@ -63,6 +63,7 @@ export async function GET(request: NextRequest) {
     case "share_log":  res = await db.rpc("ba_share_log", { p_limit: 60 }); break;
     case "claims_summary": res = await db.rpc("ba_claims_summary", { p_month: MONTH_RE.test(month) ? month : null }); break;
     case "claims":     res = await db.rpc("ba_claim_list", { p_month: MONTH_RE.test(month) ? month : null }); break;
+    case "outstanding": res = await db.rpc("ba_outstanding_list", { p_month: MONTH_RE.test(month) ? month : null }); break;
     case "claim": {
       const id = sp.get("id") ?? "";
       if (!UUID_RE.test(id)) return fail("Bad claim id");

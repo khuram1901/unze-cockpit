@@ -98,6 +98,10 @@
     {
       "path": "/api/preaudit/daily-tasks",
       "schedule": "0 3 * * 1-5"
+    },
+    {
+      "path": "/api/cron/bank-claims-followup",
+      "schedule": "0 4 * * *"
     }
   ]
 }
