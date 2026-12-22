@@ -15,7 +15,7 @@ type Detail = {
   contacts: Contact[];
 };
 
-const EVENT_TEXT: Record<string, string> = { generated: "Claim generated", sent: "Sent to bank", resent: "Reminder sent", payment: "Payment recorded", payment_voided: "Payment voided", cancelled: "Claim cancelled", bank_reminder: "Reminder emailed to bank", task_created: "Chase task created", task_nudge: "Task owner nudged", escalated_45: "Escalated to manager", hod_notice: "HOD notified", hod_task_created: "HOD task created" };
+const EVENT_TEXT: Record<string, string> = { generated: "Claim generated", sent: "Sent to bank", resent: "Reminder sent", payment: "Payment recorded", payment_voided: "Payment voided", cancelled: "Claim cancelled", bank_reminder: "Reminder emailed to bank", task_created: "Chase task created", task_nudge: "Task owner nudged", escalated_45: "Escalated to manager", hod_notice: "HOD notified", hod_task_created: "HOD task created", hod_reminder: "HOD re-alerted" };
 
 export default function ClaimsTab({ canManage, month, tick, onChanged, toast }: {
   canManage: boolean; month: string; tick: number; onChanged: () => void; toast: (m: string, t?: "success" | "error" | "info" | "warning") => void;

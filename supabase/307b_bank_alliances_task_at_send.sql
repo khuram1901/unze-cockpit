@@ -1,0 +1,9 @@
+-- 307b: chase task is created when the claim is sent (due date = sent + 30 days); owner nudged every 3 days from the due date;
+-- HOD stays alerted every Monday until paid. Replaces ba_followup_plan() and ba_log_followup() from 307 (already applied live).
+-- Logic summary (the full function bodies are in the database; this file is the record of the change):
+--   do_create_task  : no open 'bank_claim' task for a sent/part-paid claim with money outstanding (day 0 onwards)
+--   do_nudge        : open task, today >= due_on (sent + task_live_days), last nudge null or >= task_nudge_every_days ago
+--   do_hod_reminder : hod_notice already given, Monday (PKT), last HOD alert before today
+--   do_recreate_hod_task : HOD was notified but their task is gone/closed while money is still owed
+--   ba_log_followup now also accepts event 'hod_reminder'
+-- Re-create with: SELECT pg_get_functiondef('public.ba_followup_plan(timestamptz)'::regprocedure);

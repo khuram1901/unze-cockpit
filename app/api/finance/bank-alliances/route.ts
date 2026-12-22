@@ -6,6 +6,7 @@ import { createServiceClient } from "../../../lib/supabase-server";
 import { resolveBankAlliancePerms } from "../../../lib/bank-alliance-access";
 import { buildClaimWorkbook, claimFileName, type ClaimDetail } from "../../../lib/bank-alliance-xlsx";
 import { Resend } from "resend";
+import { ensureChaseTaskForClaim } from "../../../lib/bank-claim-tasks";
 
 const MONTH_RE = /^\d{4}-\d{2}-01$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -237,7 +238,13 @@ ${note ? `<p>${esc(note)}</p>` : ""}
         attachments: [{ filename: fileName, content: xlsx }],
       });
       if (sErr) return fail(`Email failed: ${sErr.message}`, 502);
-      return run(db.rpc("ba_mark_sent", { p_claim_id: claimId, p_to: to, p_by: by }));
+      const firstSend = detail.claim.status === "draft";
+      const sentRes = await db.rpc("ba_mark_sent", { p_claim_id: claimId, p_to: to, p_by: by });
+      if (sentRes.error) return rpcError(sentRes.error.message);
+      // The chase task exists from the day the claim is sent (due 30 days later). A failure here must not undo the send;
+      // the daily follow-up job creates any missing task.
+      if (firstSend) { try { await ensureChaseTaskForClaim(claimId); } catch (e) { console.error("chase task creation failed", claimId, e); } }
+      return Response.json({ data: sentRes.data });
     }
     default:
       return fail("Unknown action");

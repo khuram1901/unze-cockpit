@@ -58,7 +58,7 @@ export default function TrackerTab({ canManage, month, tick, onChanged, toast }:
   }
   function next(r: Row): string {
     if (r.status === "paid") return "—";
-    if (r.days_out < cfg.task_live_days) return `Bank reminder and task start ${formatDateUK(r.due_on)}`;
+    if (r.days_out < cfg.task_live_days) return `Due ${formatDateUK(r.due_on)} — bank can pay earlier`;
     if (r.hod_notice_at) return "With HOD — chase until paid";
     if (r.escalated_at) return `HOD notified ${formatDateUK(new Date(new Date(r.escalated_at).getTime() + cfg.hod_after_escalation_days * 86400000).toISOString().slice(0, 10))}`;
     if (r.days_out < cfg.escalate_days) return `Escalates to manager in ${cfg.escalate_days - r.days_out} days`;
@@ -102,8 +102,7 @@ export default function TrackerTab({ canManage, month, tick, onChanged, toast }:
           })}
         />
         <p style={{ fontSize: 12, color: COLOURS.SLATE, margin: "12px 0 0", lineHeight: 1.6 }}>
-          Days are counted from the day the claim was sent. At {cfg.bank_first_reminder_days} days the bank gets its first reminder and the chase task goes live; after that the bank is reminded every Monday morning.
-          The task owner is nudged every {cfg.task_nudge_every_days} days; at {cfg.escalate_days} days the manager is told, and {cfg.hod_after_escalation_days} days later the HOD gets the amount and bank on their dashboard.
+          Days are counted from the day the claim was sent. A chase task is created for the owner when the claim is sent, due {cfg.task_live_days} days later (the bank may pay sooner). From the due date the bank is reminded every Monday morning and the owner is nudged every {cfg.task_nudge_every_days} days; {cfg.escalate_days - cfg.task_live_days} days after the due date the manager is told, and {cfg.hod_after_escalation_days} days after that the HOD gets the amount and bank, and is re-alerted every Monday until it is paid.
           The task cannot be closed by hand: it closes itself when the receipt is recorded.
         </p>
       </Panel>

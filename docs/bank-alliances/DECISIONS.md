@@ -111,3 +111,8 @@ After the real upload, the Overview must match these (voids cancelled).
 - The task is created when it goes live (day 30), not at send time. The tracker shows the "starts on" date from day 0.
 - Banks with no contacts saved are skipped for the bank reminder (logged in the cron result) - add contacts before sending claims.
 - Tested in a rolled-back transaction: manual complete/submit/delete blocked, part payment keeps task open, full payment completes it.
+
+### Amendment 22/12/2026 (Khuram) - migration 307b
+- The chase task is created when the claim is sent (not on day 30). Due date = sent date + 30 days. The bank may pay earlier; paying any time closes the task.
+- From the due date: bank reminded every Monday morning (first one on day 30), owner nudged every 3 days. 15 days after the due date (day 45) the manager (Hamza) is told; 7 days after that the HOD (Kamran) gets a task + email with amount and bank, and is re-alerted every Monday until the money is received.
+- Task creation happens in the send route (`ensureChaseTaskForClaim`); the daily job creates any missing task as a safety net.

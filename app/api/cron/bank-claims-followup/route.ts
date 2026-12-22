@@ -2,10 +2,10 @@ import { NextRequest } from "next/server";
 import { Resend } from "resend";
 import { createServiceClient } from "../../../lib/supabase-server";
 import { sendNotificationEmail } from "../../../lib/send-email";
-import { createTaskCore } from "../../../lib/task-creation";
+import { createChaseTask, createHodTask, claimWho as who, pkr, monthShort as monthLabel, type Plan } from "../../../lib/bank-claim-tasks";
 import { buildClaimWorkbook, claimFileName, type ClaimDetail } from "../../../lib/bank-alliance-xlsx";
 
-// Daily Bank Alliances receivables follow-up — Vercel cron 09:00 PKT ("0 4 * * *").
+// Daily Bank Alliances receivables follow-up (rules updated 22/12/2026: task created at send, due = sent + 30 days) — Vercel cron 09:00 PKT ("0 4 * * *").
 // Rules (Khuram 22/12/2026), all decided in the database by ba_followup_plan():
 //   day 30: first reminder to the bank + staff task goes live (owner Nimra)
 //   then every Monday: reminder to the bank while anything is outstanding
@@ -14,21 +14,9 @@ import { buildClaimWorkbook, claimFileName, type ClaimDetail } from "../../../li
 //   7 days after that: HOD (Kamran) gets a task + email with the amount and the bank
 // This route only sends and creates what the plan says. No totals or dates are worked out here.
 
-type Person = { id: string; name: string; email: string; company_id: string; department: string | null } | null;
-type PlanClaim = {
-  claim_id: string; claim_no: string; month: string; group_label: string | null;
-  bank_short: string; bank_name: string; bank_total: number; outstanding: number; days_out: number;
-  bank_emails: string[];
-  do_bank_reminder: boolean; do_create_task: boolean; do_nudge: boolean; do_escalate: boolean; do_hod: boolean;
-};
-type Plan = { today: string; owner: Person; esc1: Person; hod: Person; claims: PlanClaim[] };
-
 const PAGE_URL = "https://pulse.unze.co.uk/finance/bank-alliances";
 const TASKS_URL = "https://pulse.unze.co.uk/tasks";
-const pkr = (n: number) => "PKR " + Number(n).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const monthLabel = (m: string) => new Date(m + "T00:00:00Z").toLocaleString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-const who = (c: PlanClaim) => `${c.bank_short}${c.group_label ? " " + c.group_label : ""} ${monthLabel(c.month)}`;
 
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -83,31 +71,10 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 2. Staff task goes live (owner)
+    // 2. Chase task for the owner (normally created when the claim is sent; this is the safety net)
     if (c.do_create_task) {
-      if (!plan.owner) {
-        out.push({ claim: c.claim_no, action: "create_task", error: "task owner not found" });
-      } else {
-        const r = await createTaskCore({
-          description: `Chase ${who(c)}: ${pkr(c.outstanding)} still due from the bank`.slice(0, 150),
-          companyId: plan.owner.company_id,
-          assignedTo: plan.owner.name,
-          assignedToEmail: plan.owner.email,
-          assignedToMemberId: plan.owner.id,
-          assignedToDepartment: plan.owner.department,
-          dueDate: plan.today,
-          priority: "Urgent",
-          project: "Bank Alliances",
-          notes: `Claim ${c.claim_no}. Sent ${c.days_out} days ago. This task closes by itself when the bank payment is recorded on the Bank Alliances page (Claims & payments). It cannot be closed by hand.`,
-          sourceType: "bank_claim",
-          sourceRecordId: c.claim_id,
-          sourceLabel: c.claim_no,
-          actor: { kind: "system", label: "Bank Alliances" },
-          requiresManagerSignoff: false,
-        });
-        if (r.ok && !r.skipped) await log(c.claim_id, "task_created", { task_id: r.taskId });
-        out.push({ claim: c.claim_no, action: "create_task", ...r });
-      }
+      const r = await createChaseTask(db, plan, c);
+      out.push({ claim: c.claim_no, action: "create_task", ...r });
     }
 
     // 3. Nudge the owner every 3 days
@@ -142,29 +109,27 @@ export async function GET(request: NextRequest) {
       out.push({ claim: c.claim_no, action: "escalate_45", ok: res.success });
     }
 
-    // 5. 7 days after escalation: HOD task + email
-    if (c.do_hod && plan.hod) {
-      const r = await createTaskCore({
-        description: `Unpaid ${c.bank_short}${c.group_label ? " " + c.group_label : ""} ${monthLabel(c.month)}: ${pkr(c.outstanding)} outstanding, ${c.days_out} days`.slice(0, 150),
-        companyId: plan.hod.company_id,
-        assignedTo: plan.hod.name,
-        assignedToEmail: plan.hod.email,
-        assignedToMemberId: plan.hod.id,
-        assignedToDepartment: plan.hod.department,
-        dueDate: plan.today,
-        priority: "Critical",
-        project: "Bank Alliances",
-        notes: `Bank: ${c.bank_name}. Claim ${c.claim_no}. Outstanding ${pkr(c.outstanding)}. Escalated to the Accounts manager 7+ days ago and still unpaid. This closes by itself when the payment is recorded.`,
-        sourceType: "bank_claim_hod",
-        sourceRecordId: c.claim_id,
-        sourceLabel: `${c.claim_no}-HOD`,
-        actor: { kind: "system", label: "Bank Alliances" },
-        notificationStyle: "escalation",
-        requiresManagerSignoff: false,
-      });
-      if (r.ok && !r.skipped) await log(c.claim_id, "hod_task_created", { task_id: r.taskId });
-      if (r.ok) await log(c.claim_id, "hod_notice", { to: plan.hod.email });
+    // 5. 7 days after escalation: HOD task + email. It stays until the money is received.
+    if ((c.do_hod || c.do_recreate_hod_task) && plan.hod) {
+      const r = await createHodTask(db, plan, c);
+      if (r.ok && c.do_hod) await log(c.claim_id, "hod_notice", { to: plan.hod.email });
       out.push({ claim: c.claim_no, action: "hod_notice", ...r });
+    }
+
+    // 6. Every Monday while it is still unpaid: re-alert the HOD
+    if (c.do_hod_reminder && plan.hod) {
+      const res = await sendNotificationEmail({
+        to: plan.hod.email, recipientName: plan.hod.name,
+        subject: `Still unpaid: ${who(c)} — ${pkr(c.outstanding)} (${c.days_out} days)`,
+        heading: "Bank payment still outstanding",
+        body: `<p><b>${esc(c.bank_name)}</b>${c.group_label ? ` · ${esc(c.group_label)}` : ""} · ${esc(monthLabel(c.month))}</p>
+<p>Outstanding: <b>${pkr(c.outstanding)}</b> · sent ${c.days_out} days ago · claim ${esc(c.claim_no)}.</p>
+<p>This stays on your tasks and alerts until the payment is received.</p>`,
+        linkUrl: TASKS_URL, linkLabel: "Open my tasks",
+        triggerType: "bank_claim_hod_reminder", triggerRecordId: c.claim_id,
+      });
+      await log(c.claim_id, "hod_reminder", { ok: res.success });
+      out.push({ claim: c.claim_no, action: "hod_reminder", ok: res.success });
     }
   }
 
