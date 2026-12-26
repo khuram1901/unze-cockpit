@@ -4,6 +4,12 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.17 — 2026-12-26
+
+**CCTV shift check redesigned** — one screen, one tap per location when all is well; details only for a problem. Adds one random spot check a shift, a weekly days-of-recording entry and a "marked OK very quickly" list for managers. Migration 310. Rollback: `deb0cdd` (also re-run 309b and 309d for the old check functions).
+
+---
+
 ## v4.16.1 — 2026-12-26
 
 **CCTV tidy-up** — incident emails leave out Camera and Action taken when blank (migration 309d); dashboard cards fit one row on a laptop. Rollback: `56121f2`.

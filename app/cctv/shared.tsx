@@ -65,7 +65,7 @@ export function Btn({ children, onClick, tone = "plain", disabled, full, small }
   const bg = tone === "dark" ? COLOURS.NAVY : tone === "good" ? COLOURS.GREEN : tone === "bad" ? COLOURS.RED : COLOURS.CARD;
   return (
     <button type="button" onClick={onClick} disabled={disabled} style={{
-      minHeight: small ? 36 : 44, padding: small ? "6px 14px" : "10px 18px", width: full ? "100%" : undefined, borderRadius: RADII.SM, fontSize: small ? 13 : 14, fontWeight: 600, fontFamily: "inherit",
+      minHeight: small ? 36 : 44, padding: small ? "6px 14px" : "10px 18px", width: full ? "100%" : undefined, whiteSpace: small ? "nowrap" : undefined, flexShrink: small ? 0 : undefined, borderRadius: RADII.SM, fontSize: small ? 13 : 14, fontWeight: 600, fontFamily: "inherit",
       cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.55 : 1, background: bg, color: tone === "plain" ? COLOURS.NAVY : "white",
       border: `1px solid ${tone === "plain" ? COLOURS.INK_300 : bg}`,
     }}>{children}</button>

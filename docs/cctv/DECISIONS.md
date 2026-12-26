@@ -20,9 +20,14 @@ Head Office 27, Baranh Head Office 11 (new location), FIEDMC 16 (Excel calls it 
 
 ## Shift check
 - Two shifts: Morning 08:00, Evening 20:00 PKT. Editable in the page.
-- Tap only faulty cameras. Open faults carry over. One open fault per camera; a whole site or recorder failure is one fault.
-- Site checklist comes from the Excel files (plant 14, meter 20, office 19). Camera and paperwork questions (`is_auto`) are not asked, because the app already knows. Everyday questions start on normal; Critical ones and any problem still open must be answered by hand. A problem needs a remark.
-- A checklist problem opens an incident. The same problem next shift adds to `times_seen` instead of a new incident or email.
+- **One screen for the whole shift** (redesigned 26/12/2026, approved by Khuram; the first version was too much work). Each location has "All OK" and "Problem". It reads "Nothing new" when something is already reported.
+- A problem: choose what (Camera, Guard, Stranger…), then what happened, then save. Cameras can be picked several at a time. Saving a problem also finishes that location. Notes and photos are optional, except for "Something unusual" and "Small issue". More problems can be added later in the shift.
+- Open faults carry over. One open fault per camera; a whole site or recorder failure is one fault. If IT marked something fixed, the operator answers "is it back?" before "All OK".
+- The Excel checklist questions (plant 14, meter 20, office 19, plus office 20 "Anything else unusual?") are still behind the buttons: `cctv_checklist_items.quick_group` / `quick_options`. Not reported = recorded as normal, or NA when the same problem is still open. `is_auto` questions are never asked.
+- A problem opens an incident. The same problem reported again while open adds to `times_seen` and, if High or Critical, is emailed again ("seen again").
+- **Spot check:** once every location is done, one random High or Critical question per shift for the whole team (`cctv_spot_checks`, `cctv_spot_pick`).
+- **Marked OK very quickly:** managers see shifts where every location was marked OK in under 2 minutes with no problems (`cctv_check_quality`, Shift checks tab). Information only, no email.
+- Days of recording: once a week per location, shown when all locations are done and the last entry is over 7 days old.
 - Photos are Folder-it links (`https://…folderit.com/…` only), always optional.
 
 ## Emails (`cctv_alerts` outbox, sent by `/api/cctv` at once and by `/api/cron/cctv-alerts` every 15 minutes)
@@ -48,4 +53,4 @@ The clock stops while a fault is marked fixed. "Still not working" reopens it wi
 Test accounts see only sites with `is_test = true`; nobody else ever sees those. TEST sites email Resend's test inbox (`delivered+cctv-…@resend.dev`), never staff. Create one, test, delete it (everything under it cascades), and clear `cctv_alerts` and `notification_log` rows for it.
 
 ## Migrations
-309a tables, security, starting data. 309b functions, 309d blank lines left out of incident emails (applied live as 309b part1, part2 and 309c; the file holds the final version).
+309a tables, security, starting data. 309b functions, 309d blank lines left out of incident emails (applied live as 309b part1, part2 and 309c; the file holds the final version). 310 one-screen shift check (replaces `cctv_check_home`, `cctv_submit_check`, `cctv_alert_incident`).

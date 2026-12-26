@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
     case "handover":  return cctvRpc("cctv_handover_state", me);
     case "dashboard": return cctvRpc("cctv_dashboard", { ...me, ...range });
     case "checks":    return cctvRpc("cctv_checks_list", { ...me, ...range });
+    case "quality":   return cctvRpc("cctv_check_quality", { ...me, p_from: range.p_from, p_to: range.p_to });
     case "setup":     return cctvRpc("cctv_setup", me);
     default:          return Response.json({ error: "Unknown view" }, { status: 400 });
   }
@@ -36,6 +37,8 @@ export async function POST(request: NextRequest) {
   let res: Response;
   switch (b.action) {
     case "submit_check":    res = await cctvRpc("cctv_submit_check", { ...me, p }); break;
+    case "spot":            res = await cctvRpc("cctv_spot_save", { ...me, p }); break;
+    case "recording":       res = await cctvRpc("cctv_recording_save", { ...me, p }); break;
     case "fault":           res = await cctvRpc("cctv_fault_action", { ...me, p_id: b.id, p_action: p.do, p }); break;
     case "report_incident": res = await cctvRpc("cctv_report_incident", { ...me, p }); break;
     case "incident":        res = await cctvRpc("cctv_incident_action", { ...me, p_id: b.id, p }); break;
@@ -44,6 +47,6 @@ export async function POST(request: NextRequest) {
     default: return Response.json({ error: "Unknown action" }, { status: 400 });
   }
   // Send any email this created straight away, after the user has their answer.
-  if (res.ok && ["submit_check", "fault", "report_incident"].includes(b.action)) after(async () => { await sendCctvAlerts(); });
+  if (res.ok && ["submit_check", "spot", "fault", "report_incident"].includes(b.action)) after(async () => { await sendCctvAlerts(); });
   return res;
 }
