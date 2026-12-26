@@ -116,3 +116,7 @@ After the real upload, the Overview must match these (voids cancelled).
 - The chase task is created when the claim is sent (not on day 30). Due date = sent date + 30 days. The bank may pay earlier; paying any time closes the task.
 - From the due date: bank reminded every Monday morning (first one on day 30), owner nudged every 3 days. 15 days after the due date (day 45) the manager (Hamza) is told; 7 days after that the HOD (Kamran) gets a task + email with amount and bank, and is re-alerted every Monday until the money is received.
 - Task creation happens in the send route (`ensureChaseTaskForClaim`); the daily job creates any missing task as a safety net.
+
+## Bank Alfalah added (26/12/2026, migration 308)
+- Bank Alfalah (BAF): bank 70% / merchant 30%, all companies, 01/06/2026 to 30/09/2026. Discontinued after Sep-2026 (per Nimra, 23/12/2026).
+- 53 counted swipes in the September upload (K&K Jhang), discount PKR 87,088.47. Oct/Nov numbers unchanged.
