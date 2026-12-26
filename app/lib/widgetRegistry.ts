@@ -156,6 +156,11 @@ export const WIDGET_REGISTRY: WidgetDef[] = [
   { key: "bank_alliances.view",   label: "View Bank Alliances",   page: "Bank Alliances", tip: "Open the page and see all claims, shares and payments. Default: Admin/CEO and Finance & Tax managers. Show = grant, Hide = block." },
   { key: "bank_alliances.manage", label: "Manage Bank Alliances", page: "Bank Alliances", tip: "Upload bank files, change shares, send claims and record payments. Needs View as well. Default: Admin/CEO and Finance & Tax managers." },
 
+  // ── CCTV (app/cctv) — read by cctv_access() in the database as well ──
+  { key: "cctv.view",  label: "View everything",      page: "CCTV", tip: "Dashboard, faults, incidents, reports and settings. Default: CEO/Admin, CCTV managers and the Head of Admin." },
+  { key: "cctv.entry", label: "Shift check entry",    page: "CCTV", tip: "Do the shift check, report incidents and hand over. Default: the whole CCTV team." },
+  { key: "cctv.it",    label: "Faults only (IT)",     page: "CCTV", tip: "See camera faults and mark them fixed. Default: the IT department." },
+
   // ── Finance – Imperial Footwear tabs (app/finance/imperial/page.tsx) ──
   // Each widget controls one tab on the Imperial Footwear finance page.
   // Finance Overview is the cash-position / daily-position / budgets tab.

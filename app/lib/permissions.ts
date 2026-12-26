@@ -883,6 +883,21 @@ export function widgetVisible(u: UserCtx, key: string, defaultVisible: boolean):
   return defaultVisible;
 }
 
+// ── CCTV (/cctv and /cctv/check) ──────────────────────────────────
+// Mirrors cctv_access() in supabase/309b — the database is what enforces it; keep the two in sync.
+// View everything: CEO/Admin, CCTV managers, Head of Admin. Shift check: the whole CCTV team.
+// IT: camera faults only. Widget toggles cctv.view / cctv.entry / cctv.it win.
+export function canViewCctv(u: UserCtx): boolean {
+  return widgetVisible(u, "cctv.view", isAdminTier(u) || isSecondaryCEO(u)
+    || (isManagerTier(u.role) && (u.department === "CCTV and Surveillance" || (u.email ?? "").toLowerCase() === "akhlaq@unze.co.uk")));
+}
+export function canEnterCctv(u: UserCtx): boolean {
+  return widgetVisible(u, "cctv.entry", canViewCctv(u) || u.department === "CCTV and Surveillance");
+}
+export function canFixCctv(u: UserCtx): boolean {
+  return widgetVisible(u, "cctv.it", u.department === "IT");
+}
+
 // ── HOD team performance ──────────────────────────────────────────
 // True only when the member_permissions.can_view_team_performance column
 // is explicitly set to true (done for all is_hod=true members by migration 243).

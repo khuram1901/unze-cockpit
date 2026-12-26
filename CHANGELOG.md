@@ -4,6 +4,17 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.16 — 2026-12-26
+
+**CCTV page (Departments → Administration) — shift checks, faults, incidents, escalation**
+
+- New `/cctv/check` for the CCTV team (home-page shortcut, web and phone) and `/cctv` for managers: dashboard, shift checks, faults, incidents, handover, reports (PDF), cameras and settings. IT sees faults only.
+- Automatic emails: fault to IT at once, reminder at 6h, site head at 12h, urgent at 24h, CEO at 48h; High/Critical incidents at once; 9am summary; missed checks.
+- Database: migrations 309a–309b (`cctv_*`, service role only). New location: Baranh Head Office. New cron `/api/cron/cctv-alerts` every 15 minutes.
+- Decisions: `docs/cctv/DECISIONS.md`.
+
+---
+
 ## v4.15 — 2026-12-18
 
 **Bank Alliances page (Finance → Hospitality) — card-discount claims to banks**

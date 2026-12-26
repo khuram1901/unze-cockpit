@@ -122,11 +122,13 @@ export async function GET(request: NextRequest) {
   const monthStart   = monthStartStr();
 
   // ── 1. Member profile ───────────────────────────────────────
-  const { data: member } = await supabase
-    .from("members")
-    .select("id, first_name, name, role, is_hod, department, company, photo_url")
-    .eq("email", auth.email)
-    .maybeSingle();
+  const [{ data: member }, { data: cctv }] = await Promise.all([
+    supabase.from("members")
+      .select("id, first_name, name, role, is_hod, department, company, photo_url")
+      .eq("email", auth.email)
+      .maybeSingle(),
+    supabase.rpc("cctv_access", { p_email: auth.email }),
+  ]);
 
   const firstName = member?.first_name || member?.name?.split(" ")[0] || auth.email.split("@")[0];
   const role       = member?.role       ?? null;
@@ -142,7 +144,14 @@ export async function GET(request: NextRequest) {
     company:    member?.company ?? null,
   };
 
-  const quickLinks = computeQuickLinks(ctx);
+  // CCTV shortcut goes first for the team who use it every shift; managers and IT get the main page.
+  const cctvLink: QuickLink[] = cctv?.operator && department === "CCTV and Surveillance"
+    ? [{ href: "/cctv/check", title: "CCTV shift check", icon: "📹", color: "red" }]
+    : [];
+  if (cctv?.manager || cctv?.it) cctvLink.push({ href: "/cctv", title: cctv.manager ? "CCTV" : "CCTV faults", icon: "🎥", color: "navy" });
+  const quickLinks = department === "CCTV and Surveillance"
+    ? [...cctvLink, ...computeQuickLinks(ctx)].slice(0, 9)
+    : [...computeQuickLinks(ctx).slice(0, 9 - cctvLink.length), ...cctvLink];
 
   // ── 2. Personal task counts ─────────────────────────────────
   const [overdueRes, todayRes, tomorrowRes, weekRes, myTasksRes] = await Promise.all([

@@ -16,7 +16,7 @@ import {
   canViewPADashboard, canViewInvestments,
   canViewStock, canViewGuarantees, canViewBankAlliances, canViewIfplPnl,
   canViewUnzePnl, canViewRestaurantsPnl, canViewGroupHR, canAccessFolderit,
-  canViewTaxAccounts, canViewTeamPerformance,
+  canViewTaxAccounts, canViewTeamPerformance, canViewCctv, canEnterCctv, canFixCctv,
   isPrivileged, isAdminTier, isMainAdmin,
   type UserCtx, type PermOverrides, type WidgetOverrides,
 } from "./permissions";
@@ -28,7 +28,7 @@ type Capability = "finance" | "receivables" | "executive" | "operations"
   | "pa_dashboard" | "investments" | "system_backups" | "stock" | "guarantees" | "bank_alliances"
   | "ifpl_pnl" | "unze_pnl" | "restaurants_pnl" | "admin_ops" | "admin_entry" | "visitor_entry" | "admin_page" | "folderit" | "banking" | "group_hr"
   | "dept_tax_accounts"
-  | "team_performance";
+  | "team_performance" | "cctv" | "cctv_check";
 
 const CHECKS: Record<Capability, (u: UserCtx) => boolean> = {
   finance: canViewFinance,
@@ -60,6 +60,8 @@ const CHECKS: Record<Capability, (u: UserCtx) => boolean> = {
   banking: canAccessBanking,
   dept_tax_accounts: canViewTaxAccounts,
   team_performance: canViewTeamPerformance,
+  cctv: (u) => canViewCctv(u) || canFixCctv(u),
+  cctv_check: canEnterCctv,
 };
 
 // ── In-memory cache ────────────────────────────────────────────────────────

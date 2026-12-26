@@ -217,6 +217,13 @@ This file records every approved decision: store mapping, formulas, access rules
 - All calculation is in Postgres (`ba_*` functions, view `ba_tx_resolved`). The app only displays.
 - Never send test emails to real bank contacts. Use a TEST contact and delete it after.
 
+## CCTV project
+
+**Before touching `/cctv` or `/cctv/check`, read `docs/cctv/DECISIONS.md`.** It records access, shifts, the escalation ladder, who gets each email, and the database objects (`cctv_*`, migrations 309a–309b).
+- All rules, permissions and totals are in Postgres (`cctv_*` functions, service role only). The app only displays and sends.
+- `cctv_access()` and `canViewCctv` / `canEnterCctv` / `canFixCctv` in `app/lib/permissions.ts` must agree.
+- Never test on a real site: use a TEST site (`cctv_locations.is_test`), which emails Resend's test inbox only. Delete it after.
+
 ---
 
 ## graphify

@@ -102,6 +102,10 @@
     {
       "path": "/api/cron/bank-claims-followup",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/cctv-alerts",
+      "schedule": "*/15 * * * *"
     }
   ]
 }
