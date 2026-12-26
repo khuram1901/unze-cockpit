@@ -853,6 +853,7 @@ export default function AdminDataPage() {
   const [genSummary, setGenSummary]         = useState<GenSummaryRow[]>([]);
   const [genMaster, setGenMaster]           = useState<GenMasterRow[]>([]);
   const [genThresholds, setGenThresholds]   = useState<GenThresholds | null>(null);
+  const [genAllLocations, setGenAllLocations] = useState<{id:string;name:string;entity:string}[]>([]);
   const [genMeta, setGenMeta]               = useState<{location_id:string;location_name:string;generator_id:string;kva:number;model:string;label:string|null}[]>([]);
   const [loadingGen, setLoadingGen]         = useState(false);
   const [genDateFrom, setGenDateFrom]       = useState<string>(() => { const d = new Date(); d.setMonth(d.getMonth()-1); return d.toISOString().slice(0,10); });

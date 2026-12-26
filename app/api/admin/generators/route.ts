@@ -60,6 +60,19 @@ export async function GET(request: NextRequest) {
     return Response.json({ data: data ?? [] });
   }
 
+  // ── locations: every active location, for the Add Generator dropdown ─────
+  // (meta only lists locations that already have a generator)
+  if (type === "locations") {
+    if (!(await isAdmin(auth.email, request))) return Response.json({ error: "Admin access required" }, { status: 403 });
+    const { data, error } = await sb
+      .from("admin_locations")
+      .select("id, name, entity")
+      .eq("is_active", true)
+      .order("name");
+    if (error) return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ data: data ?? [] });
+  }
+
   // ── last_refuel: previous hours for a generator ───────────────────────────
   if (type === "last_refuel") {
     const generator_id = searchParams.get("generator_id");
