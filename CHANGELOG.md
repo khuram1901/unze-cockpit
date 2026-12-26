@@ -4,6 +4,12 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.16.1 — 2026-12-26
+
+**CCTV tidy-up** — incident emails leave out Camera and Action taken when blank (migration 309d); dashboard cards fit one row on a laptop. Rollback: `56121f2`.
+
+---
+
 ## v4.16 — 2026-12-26
 
 **CCTV page (Departments → Administration) — shift checks, faults, incidents, escalation**

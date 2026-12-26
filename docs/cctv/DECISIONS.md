@@ -48,4 +48,4 @@ The clock stops while a fault is marked fixed. "Still not working" reopens it wi
 Test accounts see only sites with `is_test = true`; nobody else ever sees those. TEST sites email Resend's test inbox (`delivered+cctv-…@resend.dev`), never staff. Create one, test, delete it (everything under it cascades), and clear `cctv_alerts` and `notification_log` rows for it.
 
 ## Migrations
-309a tables, security, starting data. 309b functions (applied live as 309b part1, part2 and 309c; the file holds the final version).
+309a tables, security, starting data. 309b functions, 309d blank lines left out of incident emails (applied live as 309b part1, part2 and 309c; the file holds the final version).

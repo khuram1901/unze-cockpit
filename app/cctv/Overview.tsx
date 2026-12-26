@@ -31,7 +31,7 @@ export function Kpis({ d }: { d: Dash }) {
     ["Shift checks", String(k.checks), `${k.missed} missed`, k.missed ? COLOURS.AMBER : COLOURS.NAVY],
   ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: kpiGrid(150), gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: kpiGrid(135), gap: 12 }}>
       {items.map(([label, value, sub, col]) => (
         <div key={label} style={card}><div style={{ fontSize: 13, color: COLOURS.SLATE, fontWeight: 500 }}>{label}</div><div style={{ fontSize: 24, fontWeight: 600, color: col, margin: "6px 0 2px", fontVariantNumeric: "tabular-nums" }}>{value}</div><div style={{ fontSize: 12, color: COLOURS.SLATE }}>{sub}</div></div>
       ))}
@@ -42,7 +42,7 @@ export function Kpis({ d }: { d: Dash }) {
 export function SiteCards({ d }: { d: Dash }) {
   const col = { ok: COLOURS.GREEN, issue: COLOURS.AMBER, down: COLOURS.RED };
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 190px), 1fr))", gap: 12 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 160px), 1fr))", gap: 12 }}>
       {d.sites.map((s) => (
         <div key={s.id} style={{ ...card, display: "grid", gap: 10, alignContent: "start" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}><b style={{ fontSize: 15, color: COLOURS.NAVY }}>{s.name}</b><Tag text={s.done_now ? "Checked" : "Not yet"} tone={s.done_now ? "good" : "warn"} /></div>

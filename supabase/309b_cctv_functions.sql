@@ -141,7 +141,7 @@ BEGIN
   FROM cctv_incidents x JOIN cctv_locations l ON l.id = x.cctv_location_id LEFT JOIN cctv_cameras c ON c.id = x.camera_id WHERE x.id = p_id;
   IF i.severity NOT IN ('High','Critical') THEN RETURN; END IF; -- Low and Medium go in the 9am summary
   b := '<p><b>' || cctv_esc(i.site) || '</b> · ' || cctv_esc(i.category) || ' · ' || i.severity || '</p><p>' || cctv_esc(i.details) || '</p>'
-    || '<p>When: ' || cctv_pk(i.occurred_at) || coalesce('<br>Camera: ' || cctv_esc(i.cam),'') || coalesce('<br>Action taken: ' || cctv_esc(i.action_taken),'')
+    || '<p>When: ' || cctv_pk(i.occurred_at) || coalesce('<br>Camera: ' || nullif(cctv_esc(i.cam),''),'') || coalesce('<br>Action taken: ' || nullif(cctv_esc(i.action_taken),''),'')
     || '<br>Reported by: ' || cctv_esc(i.reported_by_name) || ' (incident ' || i.incident_no || ')</p>'
     || coalesce((SELECT '<p>' || string_agg('<a href="' || cctv_esc(u) || '">Photo</a>',' · ') || '</p>' FROM unnest(i.photo_links) AS u),'');
   PERFORM cctv_queue('incident:' || i.id, 'cctv_incident', CASE WHEN i.severity = 'Critical' THEN ARRAY['incident','ceo'] ELSE ARRAY['incident'] END,
