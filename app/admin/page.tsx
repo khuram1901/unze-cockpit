@@ -950,6 +950,15 @@ export default function AdminDataPage() {
   const [compareIds,       setCompareIds]       = useState<string[]>([]);
   const [reportLoaded,     setReportLoaded]     = useState(false);
 
+  // All active locations (not just ones that already have a generator) for the Add Generator box
+  async function loadGenLocations() {
+    try {
+      const res = await authFetch("/api/admin/generators?type=locations");
+      const j = await res.json();
+      setGenAllLocations(j.data ?? []);
+    } catch { /* dropdown falls back to locations that already have generators */ }
+  }
+
   async function loadGeneratorData() {
     setLoadingGen(true);
     try {
@@ -1353,7 +1362,7 @@ export default function AdminDataPage() {
                 style={{ padding: "6px 12px", border: `1px solid ${COLOURS.HAIRLINE}`, borderRadius: "8px", fontSize: "12px", cursor: "pointer", background: "white", color: COLOURS.NAVY }}>
                 ⚙ Thresholds
               </button>
-              <button onClick={() => { setEditingGenMaster(null); setGenMasterForm({ location_id:"", kva:"", model:"", label:"", is_active:true }); setShowGenMasterForm(true); }}
+              <button onClick={() => { setEditingGenMaster(null); setGenMasterForm({ location_id:"", kva:"", model:"", label:"", is_active:true }); setShowGenMasterForm(true); loadGenLocations(); }}
                 style={{ padding: "6px 12px", backgroundColor: COLOURS.NAVY, color: "white", border: "none", borderRadius: "8px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
                 + Add Generator
               </button>
@@ -1452,6 +1461,7 @@ export default function AdminDataPage() {
                           setEditingGenMaster(g);
                           setGenMasterForm({ location_id: g.location_id, kva: String(g.kva), model: g.model, label: g.label ?? "", is_active: g.is_active });
                           setShowGenMasterForm(true);
+                          loadGenLocations();
                         }} style={{ fontSize: "11px", padding: "2px 6px", borderRadius: "4px", border: `1px solid ${COLOURS.HAIRLINE}`, background: "white", cursor: "pointer", color: COLOURS.SLATE }}>
                           ✎
                         </button>
@@ -2659,7 +2669,7 @@ export default function AdminDataPage() {
                   <select value={genMasterForm.location_id} onChange={e => setGenMasterForm(f => ({ ...f, location_id: e.target.value }))}
                     style={{ width: "100%", padding: "8px 10px", border: `1px solid ${COLOURS.HAIRLINE}`, borderRadius: "8px", fontSize: "13px", boxSizing: "border-box" }}>
                     <option value="">Select location…</option>
-                    {allLocations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+                    {(genAllLocations.length ? genAllLocations : allLocations).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                   </select>
                 </label>
                 <label>
