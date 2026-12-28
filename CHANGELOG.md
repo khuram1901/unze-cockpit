@@ -4,6 +4,12 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.18.1 — 2026-12-28
+
+**Member emails always in small letters** — database rule on `members`; fixed Qasim Ali and Muhammad Sanwal with their open tasks. The task reassignment guard now ignores capitals. Migration 312, backup in `backup_312_emails`.
+
+---
+
 ## v4.18 — 2026-12-28
 
 **CCTV access section by section** — Members → Widget Visibility → CCTV has a toggle for each section (migration 311). Umair Ahmad and Taimoor Raza given full access (311b). Fixed: a capital letter in a member's email made the app treat them as having no role; new and edited emails are now saved in lower case. Rollback: `7367ce4`.
