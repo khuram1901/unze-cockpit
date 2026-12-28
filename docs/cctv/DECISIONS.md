@@ -6,12 +6,17 @@ Source of truth for the CCTV page. Approved by Khuram 26/12/2026.
 The CCTV team checks every camera at every site each shift, reports faults and incidents, and hands over. IT fixes, the CCTV team confirms, and anything unfixed climbs to the CEO by itself.
 
 ## Who can do what (enforced by `cctv_access()` in the database, mirrored in `app/lib/permissions.ts`)
-| Who | Default | Widget toggle |
-|---|---|---|
-| CEO/Admin, CCTV managers (Fareesa, Shah Zaib), Head of Admin (Akhlaq) | Everything | `cctv.view` |
-| CCTV and Surveillance department | `/cctv/check`: shift check, incidents, handover. They keep Tasks and all other access | `cctv.entry` |
-| IT department | `/cctv`, faults only: mark fixed, explain delay | `cctv.it` |
-| Everyone else, PA included | Nothing | |
+| Who | Default |
+|---|---|
+| CEO/Admin, CCTV managers (Fareesa, Shah Zaib), Head of Admin (Akhlaq) | Every section and the shift check |
+| CCTV and Surveillance department | `/cctv/check`: shift check, incidents, handover. They keep Tasks and all other access |
+| IT department | `/cctv`, Faults only: mark fixed, explain delay |
+| Everyone else, PA included | Nothing |
+
+**Per person** (Members → Widget Visibility → CCTV, 28/12/2026). Show or Hide always wins over the default:
+`cctv.view` all sections · `cctv.dashboard` · `cctv.checks` shift check history · `cctv.faults` see faults · `cctv.it` mark faults fixed · `cctv.incidents` see and update · `cctv.handover` · `cctv.reports` · `cctv.setup` cameras and settings · `cctv.entry` shift check. A section's own setting beats `cctv.view` for that section. Access does not change who gets the emails.
+
+Full access given by Khuram on 28/12/2026: Umair Ahmad, Taimoor Raza (311b).
 
 Tables have RLS on and no policies; `cctv_*` functions run for the service role only. `/api/cctv` passes the signed-in email and Postgres decides.
 
@@ -53,4 +58,4 @@ The clock stops while a fault is marked fixed. "Still not working" reopens it wi
 Test accounts see only sites with `is_test = true`; nobody else ever sees those. TEST sites email Resend's test inbox (`delivered+cctv-…@resend.dev`), never staff. Create one, test, delete it (everything under it cascades), and clear `cctv_alerts` and `notification_log` rows for it.
 
 ## Migrations
-309a tables, security, starting data. 309b functions, 309d blank lines left out of incident emails (applied live as 309b part1, part2 and 309c; the file holds the final version). 310 one-screen shift check (replaces `cctv_check_home`, `cctv_submit_check`, `cctv_alert_incident`).
+309a tables, security, starting data. 309b functions, 309d blank lines left out of incident emails (applied live as 309b part1, part2 and 309c; the file holds the final version). 310 one-screen shift check (replaces `cctv_check_home`, `cctv_submit_check`, `cctv_alert_incident`). 311 access section by section. 311b full access for Umair and Taimoor, and their emails put in lower case (the app matches the sign-in email exactly, so a capital letter locked them out).

@@ -157,9 +157,17 @@ export const WIDGET_REGISTRY: WidgetDef[] = [
   { key: "bank_alliances.manage", label: "Manage Bank Alliances", page: "Bank Alliances", tip: "Upload bank files, change shares, send claims and record payments. Needs View as well. Default: Admin/CEO and Finance & Tax managers." },
 
   // ── CCTV (app/cctv) — read by cctv_access() in the database as well ──
-  { key: "cctv.view",  label: "View everything",      page: "CCTV", tip: "Dashboard, faults, incidents, reports and settings. Default: CEO/Admin, CCTV managers and the Head of Admin." },
-  { key: "cctv.entry", label: "Shift check entry",    page: "CCTV", tip: "Do the shift check, report incidents and hand over. Default: the whole CCTV team." },
-  { key: "cctv.it",    label: "Faults only (IT)",     page: "CCTV", tip: "See camera faults and mark them fixed. Default: the IT department." },
+  // Listed alphabetically in Members, hence the wording of the labels.
+  { key: "cctv.view",      label: "All sections (full access)",     page: "CCTV", tip: "Every section below plus the shift check. Default: CEO/Admin, CCTV managers and the Head of Admin. A section set to Hide stays hidden." },
+  { key: "cctv.setup",     label: "Section: Cameras and settings",  page: "CCTV", tip: "Rename cameras, add locations, change shift and escalation times." },
+  { key: "cctv.dashboard", label: "Section: Dashboard",             page: "CCTV", tip: "Live figures for every location. View only." },
+  { key: "cctv.it",        label: "Section: Faults, mark fixed",    page: "CCTV", tip: "See camera faults, mark them fixed and explain delays. Default: the IT department." },
+  { key: "cctv.faults",    label: "Section: Faults, see only",      page: "CCTV", tip: "See camera faults and their history, without marking them fixed." },
+  { key: "cctv.handover",  label: "Section: Handover",              page: "CCTV", tip: "See shift handovers. Giving or accepting one needs the shift check." },
+  { key: "cctv.incidents", label: "Section: Incidents",             page: "CCTV", tip: "See, update and resolve incidents." },
+  { key: "cctv.reports",   label: "Section: Reports",               page: "CCTV", tip: "Reports by location and period, with PDF." },
+  { key: "cctv.checks",    label: "Section: Shift check history",   page: "CCTV", tip: "Past shift checks, spot checks and checks marked OK very quickly." },
+  { key: "cctv.entry",     label: "Shift check (daily entry)",      page: "CCTV", tip: "Do the shift check, report incidents and hand over. Default: the whole CCTV team." },
 
   // ── Finance – Imperial Footwear tabs (app/finance/imperial/page.tsx) ──
   // Each widget controls one tab on the Imperial Footwear finance page.

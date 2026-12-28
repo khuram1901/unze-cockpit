@@ -4,6 +4,12 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.18 — 2026-12-28
+
+**CCTV access section by section** — Members → Widget Visibility → CCTV has a toggle for each section (migration 311). Umair Ahmad and Taimoor Raza given full access (311b). Fixed: a capital letter in a member's email made the app treat them as having no role; new and edited emails are now saved in lower case. Rollback: `7367ce4`.
+
+---
+
 ## v4.17 — 2026-12-26
 
 **CCTV shift check redesigned** — one screen, one tap per location when all is well; details only for a problem. Adds one random spot check a shift, a weekly days-of-recording entry and a "marked OK very quickly" list for managers. Migration 310. Rollback: `deb0cdd` (also re-run 309b and 309d for the old check functions).

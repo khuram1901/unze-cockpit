@@ -884,18 +884,27 @@ export function widgetVisible(u: UserCtx, key: string, defaultVisible: boolean):
 }
 
 // ── CCTV (/cctv and /cctv/check) ──────────────────────────────────
-// Mirrors cctv_access() in supabase/309b — the database is what enforces it; keep the two in sync.
-// View everything: CEO/Admin, CCTV managers, Head of Admin. Shift check: the whole CCTV team.
-// IT: camera faults only. Widget toggles cctv.view / cctv.entry / cctv.it win.
-export function canViewCctv(u: UserCtx): boolean {
+// Mirrors cctv_access() in supabase/311 — the database is what enforces it; keep the two in sync.
+// Every section: CEO/Admin, CCTV managers, Head of Admin. Shift check: the whole CCTV team. Faults: IT.
+// Members → Widget Visibility → CCTV can show or hide each section for one person; that always wins.
+export const CCTV_SECTIONS = ["dashboard", "checks", "faults", "incidents", "handover", "reports", "setup"] as const;
+export type CctvSection = (typeof CCTV_SECTIONS)[number];
+function cctvFull(u: UserCtx): boolean {
   return widgetVisible(u, "cctv.view", isAdminTier(u) || isSecondaryCEO(u)
     || (isManagerTier(u.role) && (u.department === "CCTV and Surveillance" || (u.email ?? "").toLowerCase() === "akhlaq@unze.co.uk")));
 }
+export function canSeeCctv(u: UserCtx, section: CctvSection): boolean {
+  return widgetVisible(u, `cctv.${section}`, cctvFull(u) || (section === "faults" && canFixCctv(u)));
+}
+/** Can open /cctv at all: at least one section. */
+export function canViewCctv(u: UserCtx): boolean {
+  return CCTV_SECTIONS.some((s) => canSeeCctv(u, s));
+}
 export function canEnterCctv(u: UserCtx): boolean {
-  return widgetVisible(u, "cctv.entry", canViewCctv(u) || u.department === "CCTV and Surveillance");
+  return widgetVisible(u, "cctv.entry", cctvFull(u) || u.department === "CCTV and Surveillance");
 }
 export function canFixCctv(u: UserCtx): boolean {
-  return widgetVisible(u, "cctv.it", u.department === "IT");
+  return widgetVisible(u, "cctv.it", cctvFull(u) || u.department === "IT");
 }
 
 // ── HOD team performance ──────────────────────────────────────────

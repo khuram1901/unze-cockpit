@@ -22,7 +22,7 @@ import {
   canViewIfplPnl, canViewUnzePnl, canViewRestaurantsPnl, canViewGroupHR,
   canViewBaranhFinance, canViewHauteDolciFinance, canViewKkJhangFinance,
   canViewUnzeTradingFinance, canViewImperialFinance, canViewUnzeLondonFinance, canViewUzlPnl,
-  canViewTeamPerformance, canViewCctv, canEnterCctv, canFixCctv,
+  canViewTeamPerformance, canViewCctv, canEnterCctv,
   isMainAdmin, isSecondaryCEO, isDailyEntryOnly, isCEO,
   widgetVisible,
   type UserCtx,
@@ -74,7 +74,7 @@ const PERM_FUNC: Record<string, (ctx: UserCtx) => boolean> = {
   can_view_group_hr: canViewGroupHR,
   can_access_banking: canAccessBanking,
   can_view_team_performance: canViewTeamPerformance,
-  "cctv.view": (c) => canViewCctv(c) || canFixCctv(c),
+  "cctv.view": canViewCctv,
   "cctv.entry": canEnterCctv,
   can_view_hr_performance: (c) => isCEO(c) || isMainAdmin(c),
 };

@@ -374,7 +374,7 @@ export default function MembersManager() {
     setSaving(true);
     const { data: inserted, error } = await supabase.from("members").insert({
       first_name: firstName, last_name: lastName, name: `${firstName} ${lastName}`.trim(),
-      email: email.trim(), role,
+      email: email.trim().toLowerCase(), role,
       department: department || null,
       business_unit: businessUnit || null,
       company: company || null,
@@ -449,7 +449,7 @@ export default function MembersManager() {
       await supabase.from("members").update({ manager_id: inserted.id }).in("id", Array.from(newMemberManages));
     }
     authFetch("/api/members/invite", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email.trim(), firstName, lastName, role }) }).catch(() => {});
+      body: JSON.stringify({ email: email.trim().toLowerCase(), firstName, lastName, role }) }).catch(() => {});
     toast.show(`${firstName} ${lastName} added as ${role}.`, "success");
     setFirstName(""); setLastName(""); setEmail(""); setRole("Member");
     setDepartment(""); setBusinessUnit(""); setCompany(""); setManagerId(""); setNewMemberManages(new Set());
@@ -501,7 +501,7 @@ export default function MembersManager() {
     const fn = updates.first_name !== undefined ? updates.first_name : member?.first_name || "";
     const ln = updates.last_name !== undefined ? updates.last_name : member?.last_name || "";
     const finalUpdates = {
-      ...updates, ...(updates.email !== undefined ? { email: (updates.email || "").trim() } : {}),
+      ...updates, ...(updates.email !== undefined ? { email: (updates.email || "").trim().toLowerCase() } : {}),
       name: `${fn} ${ln}`.trim() || member?.name || null,
     };
     const { error } = await supabase.from("members").update(finalUpdates).eq("id", id);

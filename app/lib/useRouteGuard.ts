@@ -16,7 +16,7 @@ import {
   canViewPADashboard, canViewInvestments,
   canViewStock, canViewGuarantees, canViewBankAlliances, canViewIfplPnl,
   canViewUnzePnl, canViewRestaurantsPnl, canViewGroupHR, canAccessFolderit,
-  canViewTaxAccounts, canViewTeamPerformance, canViewCctv, canEnterCctv, canFixCctv,
+  canViewTaxAccounts, canViewTeamPerformance, canViewCctv, canEnterCctv,
   isPrivileged, isAdminTier, isMainAdmin,
   type UserCtx, type PermOverrides, type WidgetOverrides,
 } from "./permissions";
@@ -60,7 +60,7 @@ const CHECKS: Record<Capability, (u: UserCtx) => boolean> = {
   banking: canAccessBanking,
   dept_tax_accounts: canViewTaxAccounts,
   team_performance: canViewTeamPerformance,
-  cctv: (u) => canViewCctv(u) || canFixCctv(u),
+  cctv: canViewCctv,
   cctv_check: canEnterCctv,
 };
 

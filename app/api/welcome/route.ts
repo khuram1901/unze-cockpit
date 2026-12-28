@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { createServiceClient } from "../../lib/supabase-server";
 import { requireAuth } from "../../lib/api-auth";
 import {
+  CCTV_SECTIONS,
   isPrivileged,
   canViewFinance,
   canViewReceivables,
@@ -148,7 +149,8 @@ export async function GET(request: NextRequest) {
   const cctvLink: QuickLink[] = cctv?.operator && department === "CCTV and Surveillance"
     ? [{ href: "/cctv/check", title: "CCTV shift check", icon: "📹", color: "red" }]
     : [];
-  if (cctv?.manager || cctv?.it) cctvLink.push({ href: "/cctv", title: cctv.manager ? "CCTV" : "CCTV faults", icon: "🎥", color: "navy" });
+  const cctvSections = CCTV_SECTIONS.filter((s) => cctv?.[s]);
+  if (cctvSections.length) cctvLink.push({ href: "/cctv", title: cctvSections.join() === "faults" ? "CCTV faults" : "CCTV", icon: "🎥", color: "navy" });
   const quickLinks = department === "CCTV and Surveillance"
     ? [...cctvLink, ...computeQuickLinks(ctx)].slice(0, 9)
     : [...computeQuickLinks(ctx).slice(0, 9 - cctvLink.length), ...cctvLink];
