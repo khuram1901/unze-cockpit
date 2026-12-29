@@ -15,6 +15,7 @@ const ISSUE_TEXT: Record<string, string> = {
   no_share: "No share valid on the swipe date (alliance ended, not started, or not set) — NOT in any claim until you set one",
   unknown_mid: "Unknown terminal (MID) — NOT in any claim",
   unknown_bank: "Bank not recognised — NOT in any claim",
+  not_eligible: "Card belongs to a bank with no alliance on this offer (e.g. a foreign card) — NOT in any claim",
 };
 
 export default function OverviewTab({ month, canManage, tick, onChanged, onGoto, toast }: {

@@ -120,3 +120,9 @@ After the real upload, the Overview must match these (voids cancelled).
 ## Bank Alfalah added (26/12/2026, migration 308)
 - Bank Alfalah (BAF): bank 70% / merchant 30%, all companies, 01/06/2026 to 30/09/2026. Discontinued after Sep-2026 (per Nimra, 23/12/2026).
 - 53 counted swipes in the September upload (K&K Jhang), discount PKR 87,088.47. Oct/Nov numbers unchanged.
+
+## Card-bank rule (29/12/2026, migrations 309 and 309b)
+- Trigger: Nimra's Aug-2026 ABL/JS Bank files differed from the app by two swipes (JS Bank cards used on an Allied offer: 658134 Baranh Gulberg PKR 1,358.89, 476179 K&K Jhang PKR 1,878.89). Nimra confirmed they are JS Bank discounts.
+- Rule: bank is chosen from the offer code, EXCEPT: on any non-HBL offer, a swipe on another known bank's card is claimed from the CARD's bank at that bank's share; a named but unknown card bank (foreign) on a non-HBL offer is status `not_eligible` and not claimed. HBL offers keep foreign/other-bank cards (unchanged). Blank card bank name = offer bank.
+- Checked all months old vs new (backup table ba_backup_resolved_20261229): only these 2 counted swipes moved (ABL 70% -> JS Bank 80%); 4 zero-money rows also changed bank label. No not_eligible swipes today. HBL and foreign cards unchanged.
+- `not_eligible` shows in the Exceptions/Overview issue lists (309b).
