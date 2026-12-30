@@ -46,6 +46,10 @@ export default function ClaimsTab({ canManage, month, tick, onChanged, toast }: 
 
   const reload = () => { onChanged(); void load(); if (open) void loadDetail(open); };
 
+  async function downloadLetter(c: ClaimRow) {
+    try { await downloadClaim(c.id, `Letter ${c.bank_short} ${c.group_label ?? ""} ${c.month}.pdf`, true); }
+    catch (e) { toast(e instanceof Error ? e.message : "Download failed", "error"); }
+  }
   async function download(c: ClaimRow) {
     try { await downloadClaim(c.id, `${c.bank_short} ${c.group_label ?? ""} ${c.month}.xlsx`); }
     catch (e) { toast(e instanceof Error ? e.message : "Download failed", "error"); }
@@ -95,6 +99,7 @@ export default function ClaimsTab({ canManage, month, tick, onChanged, toast }: 
                       <td style={{ ...cell, whiteSpace: "nowrap" }} onClick={(e) => e.stopPropagation()}>
                         <span style={{ display: "inline-flex", gap: 6 }}>
                           <Btn small kind="ghost" onClick={() => download(c)}>Excel</Btn>
+                          <Btn small kind="ghost" onClick={() => downloadLetter(c)}>Letter</Btn>
                           {canManage && c.status !== "paid" && <Btn small onClick={() => setSendFor(c)}>{c.status === "draft" ? "Send" : "Remind"}</Btn>}
                           {canManage && (c.status === "sent" || c.status === "part_paid") && <Btn small kind="ghost" onClick={() => setPayFor(c)}>Payment</Btn>}
                         </span>

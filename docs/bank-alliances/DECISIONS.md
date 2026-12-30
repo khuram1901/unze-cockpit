@@ -126,3 +126,11 @@ After the real upload, the Overview must match these (voids cancelled).
 - Rule: bank is chosen from the offer code, EXCEPT: on any non-HBL offer, a swipe on another known bank's card is claimed from the CARD's bank at that bank's share; a named but unknown card bank (foreign) on a non-HBL offer is status `not_eligible` and not claimed. HBL offers keep foreign/other-bank cards (unchanged). Blank card bank name = offer bank.
 - Checked all months old vs new (backup table ba_backup_resolved_20261229): only these 2 counted swipes moved (ABL 70% -> JS Bank 80%); 4 zero-money rows also changed bank label. No not_eligible swipes today. HBL and foreign cards unchanged.
 - `not_eligible` shows in the Exceptions/Overview issue lists (309b).
+
+## Claim covering letters (30/12/2026, migration 313)
+- Every claim email now carries TWO attachments: a PDF covering letter (requests the reimbursement and states the amount and month) and the Excel workbook. The Claims tab has a "Letter" button next to "Excel" to download the letter alone.
+- Wording follows the approved DIB/Dolci sample (Jul-2026): Dated / To (addressee, bank) / Subject: Reimbursement of amount against Discount / "Please make payment of PKR x/- for the month of <Month Year>" / claim reference / early response / Regards / stamp + signature.
+- Amount, month, bank and claim number come straight from `ba_claim_detail` (bank_total). Nothing is calculated in the letter code (`app/lib/bank-claim-letter.ts`, `bank-claim-letter-data.ts`; library `pdf-lib`).
+- Letterhead by company: Baranh = "BARANH (PRIVATE) LIMITED"; Haute Dolci = "DOLCI RESTAURANTS (PRIVATE) LIMITED"; K&K Jhang AND Elysian Sweets = "K&K BARANH JHANG" (Khuram, 30/12/2026). Footer = office address. Originals kept in `assets/bank-letters/` (the three Word letterheads + the sample letter).
+- Addressee per bank: `ba_banks.letter_to_name` / `letter_to_title` (DIB = Ayaz Hussain, Manager Alliances); blank = "Manager Alliances".
+- Stamp + signature: PNG files in the private storage bucket `bank-letter-assets`, named `baranh-stamp.png`, `baranh-signature.png`, `haute-dolci-stamp.png`, `haute-dolci-signature.png`, `kk-jhang-stamp.png`, `kk-jhang-signature.png`. A missing image just leaves that space empty ("Authorised Signatory" line stays). Khuram chose PDF only (no Word copy).

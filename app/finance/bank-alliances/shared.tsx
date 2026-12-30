@@ -130,8 +130,8 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export async function downloadClaim(claimId: string, fallbackName: string): Promise<void> {
-  const res = await authFetch(`${API}/export?claim=${encodeURIComponent(claimId)}`);
+export async function downloadClaim(claimId: string, fallbackName: string, letter = false): Promise<void> {
+  const res = await authFetch(`${API}/export?claim=${encodeURIComponent(claimId)}${letter ? "&letter=1" : ""}`);
   if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || "Download failed"); }
   const cd = res.headers.get("content-disposition") ?? "";
   const name = cd.match(/filename="([^"]+)"/)?.[1] ?? fallbackName;

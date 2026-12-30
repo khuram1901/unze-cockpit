@@ -5,6 +5,7 @@ import { requireAuth } from "../../../lib/api-auth";
 import { createServiceClient } from "../../../lib/supabase-server";
 import { resolveBankAlliancePerms } from "../../../lib/bank-alliance-access";
 import { buildClaimWorkbook, claimFileName, type ClaimDetail } from "../../../lib/bank-alliance-xlsx";
+import { buildLetterForClaim } from "../../../lib/bank-claim-letter-data";
 import { Resend } from "resend";
 import { ensureChaseTaskForClaim } from "../../../lib/bank-claim-tasks";
 
@@ -215,6 +216,9 @@ export async function POST(request: NextRequest) {
       if (detail.claim.status === "paid") return fail("This claim is already fully paid.", 409);
 
       const xlsx = await buildClaimWorkbook(detail);
+      let letter: { pdf: Buffer; fileName: string };
+      try { letter = await buildLetterForClaim(db, detail); }
+      catch (e) { return fail(`The covering letter could not be made: ${e instanceof Error ? e.message : "unknown error"}`, 500); }
       const fileName = claimFileName(detail.claim.bank_short, detail.claim.month, detail.claim.group_label);
       const reminder = detail.claim.status !== "draft";
       const mon = new Date(detail.claim.month + "T00:00:00Z").toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
@@ -227,7 +231,7 @@ export async function POST(request: NextRequest) {
 <p>Dear Sir/Madam,</p>
 <p>${reminder ? "This is a reminder regarding" : "Please find attached"} our claim for the card-discount share due from ${esc(detail.claim.bank_name)}${co ? ` on <b>${esc(co)}</b>` : ""} for <b>${esc(mon)}</b>.</p>
 <p>Claim reference: <b>${esc(detail.claim.claim_no)}</b><br>Amount due: <b>PKR ${total}</b></p>
-<p>The attached workbook lists every transaction by branch, with a summary sheet. Kindly arrange payment and confirm by reply.</p>
+<p>Our covering letter and a workbook listing every transaction by branch (with a summary sheet) are attached. Kindly arrange payment and confirm by reply.</p>
 ${note ? `<p>${esc(note)}</p>` : ""}
 <p>Regards,<br>Unze Group Finance</p></div>`;
 
@@ -235,7 +239,7 @@ ${note ? `<p>${esc(note)}</p>` : ""}
       const { error: sErr } = await resend.emails.send({
         from: "Unze Group Finance <notifications@unzegroup.com>",
         to, replyTo: by, subject, html,
-        attachments: [{ filename: fileName, content: xlsx }],
+        attachments: [{ filename: letter.fileName, content: letter.pdf }, { filename: fileName, content: xlsx }],
       });
       if (sErr) return fail(`Email failed: ${sErr.message}`, 502);
       const firstSend = detail.claim.status === "draft";
