@@ -39,3 +39,4 @@ Source of truth for the Finance Overview tab. The Retail Sales tab is governed b
 - To add a branch: add it to master locations (or add an alias), then re-upload the month.
 - Backup of the 183 previously unmapped rows: `ifpl_pnl_lines_unmapped_backup_20261230`.
 - Open: Hurrianwala, Peshawar 1 and Rahim Yar Khan are flagged inactive in master but still trade; Daska, Sheikhupura and Madison Mall have no `stores` row (needs 3-digit FM code + email).
+- 30/12/2026 (migration 316): stores 063 Sheikhupura, 064 Madison Mall, 065 Daska added to `stores`, linked to their master locations. No logins created yet.
