@@ -31,3 +31,11 @@ Source of truth for the Finance Overview tab. The Retail Sales tab is governed b
 - Baranh has one old chain break (06→07 Aug 2026) — predates the trigger; fix from the source sheet when convenient.
 - Email Waleed/Shakeel when an upload is rejected (improvement, not built).
 - `is_finance_manager()` still checks `department = 'Finance'` (no such department) — effectively admin-only. Left alone (also used by department_budgets policies).
+
+## Imperial P&L branches come from the master locations list (30/12/2026, migration 315)
+- The master list (`admin_locations`, entity IFPL) is the only source of branches. A P&L file cannot add one.
+- File spellings that differ from the master name live in `pnl_branch_aliases` (added: Sialkot Store, Sheikhu pura, Medison Mall, Kooh I Noor).
+- Upload route rejects the whole month if any branch is unknown (nothing stored, previous figures kept). DB trigger `ifpl_pnl_lines_require_master` enforces the same rule on every insert.
+- To add a branch: add it to master locations (or add an alias), then re-upload the month.
+- Backup of the 183 previously unmapped rows: `ifpl_pnl_lines_unmapped_backup_20261230`.
+- Open: Hurrianwala, Peshawar 1 and Rahim Yar Khan are flagged inactive in master but still trade; Daska, Sheikhupura and Madison Mall have no `stores` row (needs 3-digit FM code + email).

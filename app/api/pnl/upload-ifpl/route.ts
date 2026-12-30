@@ -95,6 +95,26 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // ── Branches must exist in the master locations list ──────────────
+    // The app's master list (admin_locations, + pnl_branch_aliases for file
+    // spellings) is the single source of truth for branches. A file can't add
+    // one: any unknown branch rejects the whole month (nothing stored, the
+    // previous figures stay). The database trigger enforces the same rule.
+    if (accepted) {
+      const branchNames = Array.from(new Set(m.lines.filter((l) => typeof l?.branch === "string").map((l) => l.branch.slice(0, 100))));
+      const { data: unknown, error: unknownErr } = await supabase.rpc("ifpl_unmatched_branches", { p_branches: branchNames });
+      const unknownList = (unknown || []) as string[];
+      if (unknownErr || unknownList.length > 0) {
+        checks.push({
+          name: unknownErr
+            ? "Server: could not verify branches against the master locations list"
+            : `Server: branch not in master locations list — ${unknownList.join(", ")}`.slice(0, 190),
+          expected: 0, reported: unknownList.length, diff: unknownList.length, passed: false, blocking: true,
+        });
+        accepted = false;
+      }
+    }
+
     // What was stored for this month before this upload — so the page can
     // say "data fixed" (a rejected month now accepted) or "figures replaced"
     // (an accepted month re-uploaded) rather than a bare "Accepted".
