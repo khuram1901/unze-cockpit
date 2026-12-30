@@ -25,8 +25,6 @@ export function letterheadFor(groupLabel: string | null | undefined): Letterhead
   if (g === "k&k jhang" || g === "elysian sweets") return { key: "kk-jhang", title: "K&K BARANH JHANG" };
   return null;
 }
-// Used to find the stamp / signature images in storage: <key>-stamp.png and <key>-signature.png
-export const LETTER_ASSET_BUCKET = "bank-letter-assets";
 
 const FOOTER_BOLD = "Office Address";
 const FOOTER_REST = ": 62/A, Block – XX Phase III Khayaban-e-Iqbal, DHA, Lahore - Pakistan.";
@@ -137,25 +135,28 @@ export async function buildClaimLetterPdf(inp: LetterInput): Promise<Buffer> {
   line([{ text: "Your early response in this regard is highly appreciated." }], lead * 2.4);
   line([{ text: "Regards," }], lead * 0.8);
 
-  // Stamp and signature (optional images supplied by the company).
-  const sigTop = y;
-  const imgH = 90;
+  // Stamp and signature (images supplied by the company, background removed).
+  // Like the approved sample: stamp on the left, signature sitting on the signature line and overlapping the stamp's edge.
+  const lineY = y + 104;
   try {
     if (inp.stampPng) {
       const img = await pdf.embedPng(inp.stampPng);
-      const sc = Math.min(imgH / img.height, 110 / img.width);
-      page.drawImage(img, { x: L, y: top(sigTop + img.height * sc), width: img.width * sc, height: img.height * sc });
+      const d = 92; // stamp diameter in points
+      const sc = d / Math.max(img.width, img.height);
+      const w = img.width * sc, h = img.height * sc;
+      page.drawImage(img, { x: L - 4, y: top(lineY - 8), width: w, height: h });
     }
     if (inp.signaturePng) {
       const img = await pdf.embedPng(inp.signaturePng);
-      const sc = Math.min(imgH / img.height, 140 / img.width);
-      page.drawImage(img, { x: L + 60, y: top(sigTop + img.height * sc), width: img.width * sc, height: img.height * sc });
+      const sc = Math.min(110 / img.width, 62 / img.height);
+      const w = img.width * sc, h = img.height * sc;
+      page.drawImage(img, { x: L + 80, y: top(lineY - 3) , width: w, height: h });
     }
   } catch (e) {
     console.error("letter stamp/signature could not be added", e);
   }
-  y = sigTop + imgH + 8;
-  page.drawLine({ start: { x: L, y: top(y) }, end: { x: L + 170, y: top(y) }, thickness: 0.7 });
+  y = lineY;
+  page.drawLine({ start: { x: L, y: top(y) }, end: { x: L + 190, y: top(y) }, thickness: 0.7 });
   y += 14;
   line([{ text: "Authorised Signatory" }]);
 
