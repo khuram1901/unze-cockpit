@@ -235,7 +235,7 @@ export async function POST(request: NextRequest) {
   if (type === "upsert_generator") {
     const admin = await isAdmin(auth.email, request);
     if (!admin) return Response.json({ error: "Admin access required" }, { status: 403 });
-    const { id, location_id, kva, model, label, is_active } = body;
+    const { id, location_id, kva, model, label, is_active, standard_l_per_hr } = body;
     if (!location_id || !kva || !model) {
       return Response.json({ error: "location_id, kva, model are required" }, { status: 400 });
     }
@@ -246,6 +246,7 @@ export async function POST(request: NextRequest) {
       p_model:       model,
       p_label:       label || null,
       p_is_active:   is_active ?? true,
+      p_standard_l_per_hr: standard_l_per_hr === "" || standard_l_per_hr == null ? null : Number(standard_l_per_hr),
     });
     if (error) return Response.json({ error: error.message }, { status: 500 });
     return Response.json({ ok: true });

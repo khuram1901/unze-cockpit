@@ -91,6 +91,7 @@ type GenFuelRow = {
   hours_run: number | null; rate_per_litre: number; qty_litres: number;
   total_cost: number; litres_per_hour: number | null; cost_per_hour: number | null;
   remarks: string | null; entered_by: string | null;
+  standard_l_per_hr?: number | null; variance_pct?: number | null; over_standard?: boolean;
 };
 
 type GenMaintRow = {
@@ -101,6 +102,8 @@ type GenMaintRow = {
   radiator_service: number; periodic_maintenance: number; other_mechanical_work: number; others: number;
   total_cost: number; entered_by: string | null;
   is_deleted: boolean; deleted_reason: string | null;
+  remarks?: string | null; vendor?: string | null;
+  previous_hours?: number | null; service_hours?: number | null;
 };
 
 type GenSummaryRow = {
@@ -116,6 +119,7 @@ type GenSummaryRow = {
 type GenMasterRow = {
   id: string; location_id: string; location_name: string;
   kva: number; model: string; label: string | null; is_active: boolean;
+  standard_l_per_hr?: number | null;
 };
 
 type GenThresholds = {
@@ -854,7 +858,7 @@ export default function AdminDataPage() {
   const [genMaster, setGenMaster]           = useState<GenMasterRow[]>([]);
   const [genThresholds, setGenThresholds]   = useState<GenThresholds | null>(null);
   const [genAllLocations, setGenAllLocations] = useState<{id:string;name:string;entity:string}[]>([]);
-  const [genMeta, setGenMeta]               = useState<{location_id:string;location_name:string;generator_id:string;kva:number;model:string;label:string|null}[]>([]);
+  const [genMeta, setGenMeta]               = useState<{location_id:string;location_name:string;generator_id:string;kva:number;model:string;label:string|null;standard_l_per_hr?:number|null}[]>([]);
   const [loadingGen, setLoadingGen]         = useState(false);
   const [genDateFrom, setGenDateFrom]       = useState<string>(() => { const d = new Date(); d.setMonth(d.getMonth()-1); return d.toISOString().slice(0,10); });
   const [genDateTo, setGenDateTo]           = useState<string>(() => new Date().toISOString().slice(0,10));
@@ -866,7 +870,7 @@ export default function AdminDataPage() {
   const [showGenMasterForm, setShowGenMasterForm] = useState(false);
   const [editingGenMaster, setEditingGenMaster]   = useState<GenMasterRow | null>(null);
   const [showGenThresholds, setShowGenThresholds] = useState(false);
-  const [genMasterForm, setGenMasterForm]   = useState({ location_id:"", kva:"", model:"", label:"", is_active:true });
+  const [genMasterForm, setGenMasterForm]   = useState({ location_id:"", kva:"", model:"", label:"", is_active:true, standard_l_per_hr:"" });
   const [genThreshForm, setGenThreshForm]   = useState({ unusual_pct:"50", service_hours:"250", days_amber:"7", days_red:"14" });
   const [savingGenFuel, setSavingGenFuel]   = useState(false);
   const [savingGenMaint, setSavingGenMaint] = useState(false);
@@ -981,7 +985,7 @@ export default function AdminDataPage() {
         // thresholds come from the first summary row — extract from meta instead
       }
       // build master list from flat rows
-      const masterRows = (meta.data ?? []).map((g: {location_id:string;location_name:string;generator_id:string;kva:number;model:string;label:string|null}) => ({
+      const masterRows = (meta.data ?? []).map((g: {location_id:string;location_name:string;generator_id:string;kva:number;model:string;label:string|null;standard_l_per_hr?:number|null}) => ({
         id: g.generator_id,
         location_id: g.location_id,
         location_name: g.location_name,
@@ -989,6 +993,7 @@ export default function AdminDataPage() {
         model: g.model,
         label: g.label,
         is_active: true,
+        standard_l_per_hr: g.standard_l_per_hr ?? null,
       }));
       setGenMaster(masterRows);
     } finally {
@@ -1235,7 +1240,7 @@ export default function AdminDataPage() {
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
-                  {["Date","Generator","Prev Hrs","Present Hrs","Hrs Run","Qty (L)","Rate/L","Total Cost","L/hr","Cost/hr","Remarks",""].map(h =>
+                  {["Date","Generator","Prev Hrs","Present Hrs","Hrs Run","Qty (L)","Rate/L","Total Cost","L/hr","Standard L/hr","Variance","Cost/hr","Remarks",""].map(h =>
                     <th key={h} style={TH}>{h}</th>)}
                 </tr>
               </thead>
@@ -1257,6 +1262,10 @@ export default function AdminDataPage() {
                     <td style={TD}>{PKR(r.rate_per_litre)}</td>
                     <td style={TD}>{PKR(r.total_cost)}</td>
                     <td style={TD}>{NUM(r.litres_per_hour, 2)}</td>
+                    <td style={{ ...TD, color: COLOURS.SLATE }}>{r.standard_l_per_hr != null ? NUM(r.standard_l_per_hr, 2) : "—"}</td>
+                    <td style={{ ...TD, fontWeight: r.over_standard ? 700 : 400, color: r.over_standard ? COLOURS.RED : COLOURS.SLATE }}>
+                      {r.variance_pct != null ? `${r.variance_pct > 0 ? "+" : ""}${r.variance_pct.toFixed(1)}%` : "—"}
+                    </td>
                     <td style={TD}>{NUM(r.cost_per_hour, 0) !== "—" ? PKR(r.cost_per_hour) : "—"}</td>
                     <td style={{ ...TD, maxWidth: "140px", overflow: "hidden", textOverflow: "ellipsis" }}>{r.remarks ?? "—"}</td>
                     <td style={TD}>
@@ -1301,6 +1310,7 @@ export default function AdminDataPage() {
                   <th style={TH}>Generator</th>
                   {MAINT_COLS.map(([h]) => <th key={h} style={TH}>{h}</th>)}
                   <th style={TH}>Total</th>
+                  <th style={{ ...TH, minWidth: "260px" }}>Work carried out</th>
                   <th style={TH}></th>
                 </tr>
               </thead>
@@ -1321,6 +1331,14 @@ export default function AdminDataPage() {
                       </td>
                     ))}
                     <td style={{ ...TD, fontWeight: 700 }}>{PKR(r.total_cost)}</td>
+                    <td style={{ ...TD, minWidth: "260px", whiteSpace: "normal", lineHeight: 1.4 }}>
+                      {r.remarks ? <span style={{ color: COLOURS.NAVY }}>{r.remarks}</span> : <span style={{ color: COLOURS.SLATE }}>—</span>}
+                      {(r.vendor || r.service_hours != null) && (
+                        <span style={{ display: "block", fontSize: "11px", color: COLOURS.SLATE, marginTop: "2px" }}>
+                          {r.vendor ? `Vendor: ${r.vendor.trim()}` : ""}{r.vendor && r.service_hours != null ? " · " : ""}{r.service_hours != null ? `At ${r.service_hours} hrs` : ""}
+                        </span>
+                      )}
+                    </td>
                     <td style={TD}>
                       {ctx && canManageGenerators(ctx) && (
                         <button onClick={() => setEditingGenMaint(r)}
@@ -1362,7 +1380,7 @@ export default function AdminDataPage() {
                 style={{ padding: "6px 12px", border: `1px solid ${COLOURS.HAIRLINE}`, borderRadius: "8px", fontSize: "12px", cursor: "pointer", background: "white", color: COLOURS.NAVY }}>
                 ⚙ Thresholds
               </button>
-              <button onClick={() => { setEditingGenMaster(null); setGenMasterForm({ location_id:"", kva:"", model:"", label:"", is_active:true }); setShowGenMasterForm(true); loadGenLocations(); }}
+              <button onClick={() => { setEditingGenMaster(null); setGenMasterForm({ location_id:"", kva:"", model:"", label:"", is_active:true, standard_l_per_hr:"" }); setShowGenMasterForm(true); loadGenLocations(); }}
                 style={{ padding: "6px 12px", backgroundColor: COLOURS.NAVY, color: "white", border: "none", borderRadius: "8px", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
                 + Add Generator
               </button>
@@ -1444,6 +1462,9 @@ export default function AdminDataPage() {
                         <p style={{ margin: 0, fontSize: "11px", color: COLOURS.SLATE }}>
                           {g.label || g.model}
                         </p>
+                        <p style={{ margin: 0, fontSize: "11px", color: COLOURS.SLATE }}>
+                          {g.standard_l_per_hr != null ? `Standard ${g.standard_l_per_hr} L/hr` : "No standard set"}
+                        </p>
                       </div>
                       <span style={{
                         fontSize: "10px", fontWeight: 600, padding: "1px 6px", borderRadius: "20px",
@@ -1459,7 +1480,7 @@ export default function AdminDataPage() {
                       {ctx && canManageGenerators(ctx) && (
                         <button onClick={() => {
                           setEditingGenMaster(g);
-                          setGenMasterForm({ location_id: g.location_id, kva: String(g.kva), model: g.model, label: g.label ?? "", is_active: g.is_active });
+                          setGenMasterForm({ location_id: g.location_id, kva: String(g.kva), model: g.model, label: g.label ?? "", is_active: g.is_active, standard_l_per_hr: g.standard_l_per_hr != null ? String(g.standard_l_per_hr) : "" });
                           setShowGenMasterForm(true);
                           loadGenLocations();
                         }} style={{ fontSize: "11px", padding: "2px 6px", borderRadius: "4px", border: `1px solid ${COLOURS.HAIRLINE}`, background: "white", cursor: "pointer", color: COLOURS.SLATE }}>
@@ -2688,6 +2709,12 @@ export default function AdminDataPage() {
                   <span style={{ fontSize: "11px", fontWeight: 600, color: COLOURS.SLATE, display: "block", marginBottom: "4px", textTransform: "uppercase", letterSpacing: "0.05em" }}>Label (optional)</span>
                   <input type="text" placeholder="e.g. Main Generator" value={genMasterForm.label}
                     onChange={e => setGenMasterForm(f => ({ ...f, label: e.target.value }))}
+                    style={{ width: "100%", padding: "8px 10px", border: `1px solid ${COLOURS.HAIRLINE}`, borderRadius: "8px", fontSize: "13px", boxSizing: "border-box" }} />
+                </label>
+                <label style={{ gridColumn: "1/-1" }}>
+                  <span style={{ fontSize: "11px", fontWeight: 600, color: COLOURS.SLATE, display: "block", marginBottom: "4px", textTransform: "uppercase", letterSpacing: "0.05em" }}>Standard consumption (L/hr, optional)</span>
+                  <input type="number" min="0" step="0.01" placeholder="e.g. 7.5" value={genMasterForm.standard_l_per_hr}
+                    onChange={e => setGenMasterForm(f => ({ ...f, standard_l_per_hr: e.target.value }))}
                     style={{ width: "100%", padding: "8px 10px", border: `1px solid ${COLOURS.HAIRLINE}`, borderRadius: "8px", fontSize: "13px", boxSizing: "border-box" }} />
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: "8px", gridColumn: "1/-1" }}>
