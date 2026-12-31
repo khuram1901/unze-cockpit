@@ -81,7 +81,7 @@
     },
     {
       "path": "/api/flowhcm/sync",
-      "schedule": "*/5 * * * *"
+      "schedule": "7 * * * *"
     },
     {
       "path": "/api/notifications/task-overdue",
