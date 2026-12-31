@@ -60,14 +60,45 @@ export async function getFolderitToken(): Promise<string> {
 }
 
 // Thin wrapper for authenticated Folderit API calls.
+// ---- Request limiter (31/12/2026, at Folderit Support's request) ----
+// The 10-minute syncs used to fire every account's requests at once (~390 in
+// 10 seconds). Every Folderit call now goes through this gate so no more than
+// MAX_CONCURRENT run at the same time across all accounts, with a short gap
+// between starts. Applies to every caller (sync, sync-files, live search...).
+const MAX_CONCURRENT = 3;
+const START_GAP_MS = 120;
+let running = 0;
+let lastStart = 0;
+const waiters: Array<() => void> = [];
+
+async function withFolderitSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (running >= MAX_CONCURRENT) {
+    await new Promise<void>((resolve) => waiters.push(resolve));
+  } else {
+    running++;
+  }
+  try {
+    const wait = lastStart + START_GAP_MS - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastStart = Date.now();
+    return await fn();
+  } finally {
+    const next = waiters.shift();
+    if (next) next(); // hand our slot straight to the next waiter
+    else running--;
+  }
+}
+
 export async function folderitFetch(path: string, init?: RequestInit): Promise<Response> {
-  const token = await getFolderitToken();
-  return fetch(`${FOLDERIT_API_BASE}${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      ...init?.headers,
-    },
+  return withFolderitSlot(async () => {
+    const token = await getFolderitToken();
+    return fetch(`${FOLDERIT_API_BASE}${path}`, {
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...init?.headers,
+      },
+    });
   });
 }
 
@@ -80,7 +111,14 @@ export async function folderitFetch(path: string, init?: RequestInit): Promise<R
 // Node's raw https client, which has no such restriction, for those
 // specific calls only. Keep using folderitFetch() for every ordinary
 // (body-less) GET.
-export async function folderitGetWithBody(
+export function folderitGetWithBody(
+  path: string,
+  body: Record<string, unknown>
+): Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }> {
+  return withFolderitSlot(() => folderitGetWithBodyRaw(path, body));
+}
+
+async function folderitGetWithBodyRaw(
   path: string,
   body: Record<string, unknown>
 ): Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }> {

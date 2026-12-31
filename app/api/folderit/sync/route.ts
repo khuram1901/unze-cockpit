@@ -5,6 +5,7 @@ import { folderitFetch, folderitGetWithBody } from "../../../lib/folderit-auth";
 export const maxDuration = 60; // Vercel Pro ceiling — accounts sync in parallel below
 
 const CRON_SECRET = process.env.CRON_SECRET;
+const APPROVALS_SYNC_ENABLED = false; // see syncAccountApprovals
 
 type AccountMapRow = {
   account_uid: string;
@@ -124,6 +125,15 @@ async function syncAccountApprovals(
   db: ReturnType<typeof createServiceClient>,
   account: AccountMapRow
 ): Promise<{ invitesSynced: number; errors: string[]; auditEntriesScanned: number; candidatesFound: number; sampleEvents: string[] }> {
+  // PAUSED 31/12/2026: Folderit removed GET .../entities/{uid}/resolutions (every
+  // call returned 404, ~175 per cycle) and Folderit Support asked us to stop.
+  // Until the replacement /tasks endpoint response is confirmed, this does no
+  // Folderit calls AND leaves folderit_resolution_invites untouched (it used to
+  // wipe the table whenever nothing was found).
+  if (!APPROVALS_SYNC_ENABLED) {
+    return { invitesSynced: 0, errors: [], auditEntriesScanned: 0, candidatesFound: 0, sampleEvents: [] };
+  }
+
   const errors: string[] = [];
   let invitesSynced = 0;
   let auditEntriesScanned = 0;
