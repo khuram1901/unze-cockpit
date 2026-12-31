@@ -552,7 +552,20 @@ export default function MembersManager() {
 
     if (!await dialog.confirm(`Remove ${nm}? They have no open tasks, so this is safe to proceed.`, true)) return;
     const { error } = await supabase.from("members").delete().eq("id", id);
-    if (error) { toast.show("Error: " + error.message, "error"); return; }
+    if (error) {
+      // 23503 = foreign key violation: this person is on visitor logs, permissions etc.
+      // Deleting would erase history, so steer to Offboard (marks inactive, keeps history).
+      if (error.code === "23503") {
+        const goOffboard = await dialog.confirm(
+          `${nm} can't be deleted because they appear in existing records (for example visitor logs).\n\nOffboarding marks them inactive and hides them from every list, and keeps all history. Go to Offboard now?`,
+          true,
+        );
+        if (goOffboard) { setLeavingId(id); setActiveTab("offboard"); }
+        return;
+      }
+      toast.show("Error: " + error.message, "error");
+      return;
+    }
     logAction("Deleted", "members", `Removed ${nm}`, id);
     loadData();
   }
