@@ -5,7 +5,7 @@ import { requireAuth } from "../../../lib/api-auth";
 import { createServiceClient } from "../../../lib/supabase-server";
 import { resolveBankAlliancePerms } from "../../../lib/bank-alliance-access";
 import { buildClaimWorkbook, claimFileName, type ClaimDetail } from "../../../lib/bank-alliance-xlsx";
-import { buildLetterForClaim } from "../../../lib/bank-claim-letter-data";
+import { prepareSendLetter } from "../../../lib/bank-claim-letter-data";
 import { Resend } from "resend";
 import { ensureChaseTaskForClaim } from "../../../lib/bank-claim-tasks";
 
@@ -216,8 +216,8 @@ export async function POST(request: NextRequest) {
       if (detail.claim.status === "paid") return fail("This claim is already fully paid.", 409);
 
       const xlsx = await buildClaimWorkbook(detail);
-      let letter: { pdf: Buffer; fileName: string };
-      try { letter = await buildLetterForClaim(db, detail); }
+      let letter: Awaited<ReturnType<typeof prepareSendLetter>>;
+      try { letter = await prepareSendLetter(db, detail, claimId); }
       catch (e) { return fail(`The covering letter could not be made: ${e instanceof Error ? e.message : "unknown error"}`, 500); }
       const fileName = claimFileName(detail.claim.bank_short, detail.claim.month, detail.claim.group_label);
       const reminder = detail.claim.status !== "draft";
@@ -245,6 +245,10 @@ ${note ? `<p>${esc(note)}</p>` : ""}
       const firstSend = detail.claim.status === "draft";
       const sentRes = await db.rpc("ba_mark_sent", { p_claim_id: claimId, p_to: to, p_by: by });
       if (sentRes.error) return rpcError(sentRes.error.message);
+      if (letter.isNew) {
+        const lr = await db.from("ba_claims").update({ letter_date: letter.letterDate, letter_path: letter.letterPath }).eq("id", claimId);
+        if (lr.error) console.error("letter date could not be recorded", claimId, lr.error);
+      }
       // The chase task exists from the day the claim is sent (due 30 days later). A failure here must not undo the send;
       // the daily follow-up job creates any missing task.
       if (firstSend) { try { await ensureChaseTaskForClaim(claimId); } catch (e) { console.error("chase task creation failed", claimId, e); } }

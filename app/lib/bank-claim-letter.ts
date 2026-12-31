@@ -1,6 +1,6 @@
 // Builds the covering letter that goes to a bank with each claim (PDF, on the company's letterhead).
 // The letter only displays figures that come from the database (ba_claim_detail); nothing is calculated here.
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 
 export type LetterInput = {
   groupLabel: string | null | undefined;   // "Baranh", "K&K Jhang", "Haute Dolci", "Elysian Sweets"
@@ -11,6 +11,7 @@ export type LetterInput = {
   amount: number;                           // bank_total from the database
   claimNo: string;
   letterDate?: Date;                        // defaults to today (Pakistan time)
+  draft?: boolean;                          // preview before sending: adds a DRAFT mark
   stampPng?: Uint8Array | null;             // company stamp (optional)
   signaturePng?: Uint8Array | null;         // authorised signature (optional)
 };
@@ -159,6 +160,12 @@ export async function buildClaimLetterPdf(inp: LetterInput): Promise<Buffer> {
   page.drawLine({ start: { x: L, y: top(y) }, end: { x: L + 190, y: top(y) }, thickness: 0.7 });
   y += 14;
   line([{ text: "Authorised Signatory" }]);
+
+  if (inp.draft) {
+    const t = "DRAFT - NOT YET SENT";
+    const w = sansBold.widthOfTextAtSize(t, 54);
+    page.drawText(t, { x: 306 - (w / 2) * Math.cos(Math.PI / 6), y: 396 - (w / 2) * Math.sin(Math.PI / 6), size: 54, font: sansBold, color: rgb(0.85, 0.85, 0.85), rotate: degrees(30), opacity: 0.7 });
+  }
 
   return Buffer.from(await pdf.save());
 }

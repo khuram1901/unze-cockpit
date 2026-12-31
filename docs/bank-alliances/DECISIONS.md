@@ -134,3 +134,8 @@ After the real upload, the Overview must match these (voids cancelled).
 - Letterhead by company: Baranh = "BARANH (PRIVATE) LIMITED"; Haute Dolci = "DOLCI RESTAURANTS (PRIVATE) LIMITED"; K&K Jhang AND Elysian Sweets = "K&K BARANH JHANG" (Khuram, 30/12/2026). Footer = office address. Originals kept in `assets/bank-letters/` (the three Word letterheads + the sample letter).
 - Addressee per bank: `ba_banks.letter_to_name` / `letter_to_title` (DIB = Ayaz Hussain, Manager Alliances); blank = "Manager Alliances".
 - Stamp + signature: APPROVED by Khuram 30/12/2026 (preview reviewed). Images (background removed from his photos) are embedded in `app/lib/bank-letter-images.ts` (keys baranh / haute-dolci / kk-jhang; Elysian uses kk-jhang). Layout: stamp bottom-left under "Regards", signature on the "Authorised Signatory" line overlapping the stamp edge, as in the DIB sample. To change an image, regenerate that file. (The storage bucket `bank-letter-assets` created in 313 is unused.) Khuram chose PDF only (no Word copy).
+
+### Letter date is fixed at sending (31/12/2026, migration 314)
+- Before sending, the Letter button gives a PREVIEW dated today with a "DRAFT - NOT YET SENT" mark.
+- On the first send the letter is dated that day (Pakistan date), saved as `sent/<claim_id>.pdf` in private bucket `bank-letter-assets`, and `ba_claims.letter_date` / `letter_path` are recorded after the send succeeds.
+- After sending, the Letter button and any reminder email return the SAME saved PDF (original date, wording, stamp). Safety net: a sent claim with no saved copy is rebuilt using its sent date.
