@@ -1,0 +1,24 @@
+Backup of EXECUTE grants before migration 317 (captured 2027-01-01 from live DB ffwdubfkcaoiyohscael).
+"=X/postgres" means PUBLIC (everyone, including signed-out visitors) could execute the function.
+
+To undo 317 for a function, run for that function:
+  GRANT EXECUTE ON FUNCTION <name>(<args>) TO PUBLIC, anon;
+
+complete_preaudit_task(text,uuid,date,text)      {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+fn_preaudit_task_completed()                     {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_comments_inbox(text)                         {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_comments_inbox(text[])                       {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_generator_history(uuid,date,date)            {=X,postgres=X,authenticated=X,service_role=X}
+get_generator_last_present_hours(uuid)           {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_generator_report_fleet(date,date)            {=X,postgres=X,authenticated=X,service_role=X}
+get_generator_summary(date,date)                 {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_my_escalation_count()                        {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_notification_badge_counts(text[],date,boolean) {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_pdc_month_total(uuid,date,date)              {=X,postgres=X,authenticated=X,service_role=X}
+get_pdc_outlook_v2(uuid,date,numeric)            {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_pdc_weekly_outlook(uuid,date,numeric)        {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_pdc_weekly_outlook(uuid,date)                {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_preaudit_my_tasks(text,date)                 {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_preaudit_team_view(date)                     {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_preaudit_weekly_email_data(date)             {=X,postgres=X,anon=X,authenticated=X,service_role=X}
+get_unread_comment_task_ids(text[])              {=X,postgres=X,anon=X,authenticated=X,service_role=X}
