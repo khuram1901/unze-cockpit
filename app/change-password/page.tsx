@@ -13,7 +13,8 @@
  * Flow:
  *   1. User enters their initial password and a new password.
  *   2. POST /api/auth/change-password (which clears must_change_password server-side).
- *   3. Re-sign-in with the new password to get a fresh JWT (without the flag).
+ *   3. Refresh the session to get a fresh JWT (without the flag); if that is
+ *      refused, send the user to the login page to sign in with the new password.
  *   4. Redirect to /daily-sales.
  *
  * This page is intentionally minimal — no nav, no sidebar.
@@ -22,6 +23,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../lib/supabase";
+import Turnstile, { TURNSTILE_SITE_KEY } from "../lib/Turnstile";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -30,6 +32,8 @@ export default function ChangePasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading]                 = useState(false);
   const [error, setError]                     = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken]       = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset]       = useState(0);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -45,6 +49,11 @@ export default function ChangePasswordPage() {
     }
     if (newPassword === currentPassword) {
       setError("New password must be different from the current password.");
+      return;
+    }
+
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setError("Please wait for the security check to finish, then try again.");
       return;
     }
 
@@ -68,26 +77,26 @@ export default function ChangePasswordPage() {
           email: session.user.email,
           currentPassword,
           newPassword,
+          captchaToken,
         }),
       });
 
       const json = await res.json() as { success?: boolean; error?: string };
 
       if (!res.ok) {
+        setCaptchaReset((n) => n + 1); // tokens are single-use
         setError(json.error ?? "Failed to update password.");
         return;
       }
 
-      // Re-sign-in to get a fresh JWT without must_change_password
-      await supabase.auth.signOut();
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: session.user.email!,
-        password: newPassword,
-      });
+      // Get a fresh JWT without must_change_password. A refresh needs no
+      // CAPTCHA (a new password sign-in would); if it is refused, the user
+      // simply signs in again with the new password.
+      const { error: refreshError } = await supabase.auth.refreshSession();
 
-      if (signInError) {
-        setError("Password updated but sign-in failed. Please sign in again.");
-        router.replace("/login");
+      if (refreshError) {
+        await supabase.auth.signOut();
+        router.replace("/login?error=" + encodeURIComponent("You were signed out after changing your password. Please sign in with your new password."));
         return;
       }
 
@@ -257,6 +266,7 @@ export default function ChangePasswordPage() {
             </div>
           )}
 
+          <Turnstile onToken={setCaptchaToken} resetSignal={captchaReset} />
           <button
             type="submit"
             disabled={loading}

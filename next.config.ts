@@ -44,7 +44,7 @@ const securityHeaders = [
       "default-src 'self'",
       // Next.js needs unsafe-inline (inline styles, __NEXT_DATA__) and
       // unsafe-eval (dynamic imports in some builds). Revisit with nonces.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       // data: for inline images; blob: for PDF viewer; https: for avatar URLs
@@ -54,12 +54,14 @@ const securityHeaders = [
         "https://*.supabase.co",
         "wss://*.supabase.co",
         "https://accounts.google.com",
+        "https://challenges.cloudflare.com",
         "https://api.frankfurter.app",
         "https://open.er-api.com",
       ].join(" "),
       "media-src 'none'",
       "object-src 'none'",
-      "frame-src 'none'",
+      // Cloudflare Turnstile (login CAPTCHA) renders in a frame.
+      "frame-src https://challenges.cloudflare.com",
       // frame-ancestors supersedes X-Frame-Options in CSP-aware browsers.
       "frame-ancestors 'none'",
       "base-uri 'self'",

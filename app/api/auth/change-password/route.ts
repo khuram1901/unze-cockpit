@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   const rl = rateLimitByIP(request, 5, 300000);
   if (!rl.allowed) return rateLimitResponse();
   try {
-    const { email, currentPassword, newPassword } = await request.json();
+    const { email, currentPassword, newPassword, captchaToken } = await request.json();
 
     if (!email || !currentPassword || !newPassword) {
       return Response.json({ error: "All fields are required." }, { status: 400 });
@@ -28,6 +28,8 @@ export async function POST(request: NextRequest) {
     const { error: signInError } = await tempClient.auth.signInWithPassword({
       email,
       password: currentPassword,
+      // Needed once CAPTCHA protection is on in Supabase; ignored until then.
+      options: typeof captchaToken === "string" && captchaToken ? { captchaToken } : undefined,
     });
 
     if (signInError) {

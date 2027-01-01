@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { COLOURS, RADII } from "../lib/SharedUI";
 import { isDailyEntryOnly, type PermOverrides } from "../lib/permissions";
+import Turnstile, { TURNSTILE_SITE_KEY } from "../lib/Turnstile";
 
 type MemberProfile = {
   role: string | null;
@@ -81,6 +82,9 @@ function LoginPageInner() {
   // account has an authenticator app, so the session is still only "aal1".
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
+  // Cloudflare Turnstile token (only used once a site key is configured).
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
 
   const greeting = useMemo(() => getGreeting(), []);
 
@@ -132,9 +136,21 @@ function LoginPageInner() {
     setLoading(true);
     setMessage("");
 
-    const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setLoading(false);
+      setMessage("Error: Please wait for the security check to finish, then try again.");
+      return;
+    }
+
+    const { data: signInData, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: captchaToken ? { captchaToken } : undefined,
+    });
 
     if (error) {
+      // Turnstile tokens are single-use — get a fresh one for the retry.
+      setCaptchaReset((n) => n + 1);
       setLoading(false);
       setMessage("Error: " + error.message);
       return;
@@ -581,6 +597,8 @@ function LoginPageInner() {
             Forgot password?
           </Link>
         </div>
+
+        <Turnstile onToken={setCaptchaToken} resetSignal={captchaReset} />
 
         {/* Keep signed in */}
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "24px" }}>
