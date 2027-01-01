@@ -4,6 +4,12 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.19.0 — 2027-01-01
+
+**Generators:** standard L/hr per generator with variance on every refill; maintenance "Work carried out" column; one-page per-generator report (fuel efficiency, maintenance by area, "Other" work, analysis flags); over-standard flag tightened from 30% to 10%; Add Generator lists all active locations; LDS Mall added as a branch (IFPL). Migrations 313, 314, 315. Rollback: previous production deployment before commit 8efabbd.
+
+---
+
 ## v4.18.1 — 2026-12-28
 
 **Member emails always in small letters** — database rule on `members`; fixed Qasim Ali and Muhammad Sanwal with their open tasks. The task reassignment guard now ignores capitals. Migration 312, backup in `backup_312_emails`.

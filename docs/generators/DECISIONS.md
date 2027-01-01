@@ -189,3 +189,14 @@ All three views confirmed working on `pulse.unze.co.uk` commit `0db7153`:
 - [ ] Create `admin_locations` rows for 5 unmatched locations (needs owner approval)
 - [ ] Run full test-user workflow (CEO, manager toggle on/off, member blocked)
 - [ ] Clean up test data after smoke test
+
+---
+
+## Update 01/01/2027 (migrations 313–315)
+
+- **Add Generator dropdown** lists every active location (`type=locations`), not only locations that already have a generator. Sunaina can now add Manga Warehouse, Daska, Sheikhupura, Madison Mall. LDS Mall is a branch only — no generator.
+- **Standard consumption (migration 314):** `generators.standard_l_per_hr` (litres per hour), filled from Generator_Average.xlsx for 20 generators (Head Office Gen-61 = 12, Gen-62 = 15). Diesel Log shows Standard L/hr, Variance % and a red flag; Master List cards show the standard; Add/Edit Generator has the field.
+- **Held until Khuram decides:** DHA Y Block (file row "137-Y Block"), W210 - Khuram (file row "765-Z Block"), and 6 file rows with no generator in the app (HO 61-XX 80 kVA, Bahria Town Honda, 97Y Y Block, Khuda Baksh Colony, Factory Manga Mandi, 2nd Jhang Cummins).
+- **Flag level:** `generator_thresholds.unusual_consumption_pct` changed 30 → **10** (Khuram, 01/01/2027). Previous value 30. Applies to the Diesel Log flag, the summary unusual flag and the report.
+- **Maintenance log (313):** "Work carried out" column shows remarks, vendor and service hours.
+- **One-page generator report (315):** `get_generator_report(generator_id, from, to)` returns everything as JSON (generator admins only). Layout in `app/admin/generatorReportHtml.ts`; buttons: "Download report" in the History drawer (range: all time / 12 / 6 / 3 months) and "Report" on each Master List card. Sections: key numbers, L/hr chart against standard, maintenance by area, the "Other" work with remarks, service history, analysis flags (over standard, low readings, duplicate refills, service overdue per `service_overdue_hours`, missing vendor, Other ≥ 30% of spend).
