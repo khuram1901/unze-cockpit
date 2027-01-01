@@ -14,6 +14,23 @@ export async function requireAuth(req: Request): Promise<{ email: string } | Res
   if (!user?.email) {
     return Response.json({ error: "Unauthorised" }, { status: 401 });
   }
+
+  // Two-step sign-in: a user who has a verified authenticator app must have
+  // passed the code step (assurance level "aal2"). A token from the password
+  // step alone is "aal1" and must not open the API. getUser() above has
+  // already verified the token with Supabase, so reading its claims is safe.
+  const hasVerifiedFactor = (user.factors ?? []).some((f) => f.status === "verified");
+  if (hasVerifiedFactor) {
+    let aal: string | undefined;
+    try {
+      const token = authHeader.replace(/^Bearer\s+/i, "");
+      const payload = token.split(".")[1];
+      aal = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).aal;
+    } catch { /* treated as not verified below */ }
+    if (aal !== "aal2") {
+      return Response.json({ error: "mfa_required" }, { status: 401 });
+    }
+  }
   return { email: user.email };
 }
 
