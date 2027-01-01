@@ -114,6 +114,7 @@ export async function GET(request: NextRequest) {
       { data: monthData, error: monthErr },
       { data: portfolioData, error: portfolioErr },
       { data: taxAlerts },
+      { data: taskEscalations, error: taskEscErr },
     ] = await Promise.all([
       supabase.rpc("get_ceo_daily_digest", { p_emails: CEO_EMAILS }),
       supabase.rpc("get_daily_ops_snapshot", { p_today: today, p_yesterday: yesterday }),
@@ -124,6 +125,8 @@ export async function GET(request: NextRequest) {
       // only ever shows the first 5, so the most urgent ones must never
       // be the ones pushed out by tier 1 (amber, early-warning) items.
       supabase.from("tax_deadline_alerts").select("alert_message, tier, overdue_count").eq("resolved", false).order("tier", { ascending: false }),
+      // Time-based task escalations (L1/L2/L3) for CEO
+      supabase.rpc("get_escalated_tasks_for_user", { p_email: CEO_EMAILS[0] }),
     ]);
 
     const firstError = digestErr || opsErr || weekErr || monthErr || portfolioErr;
@@ -138,6 +141,8 @@ export async function GET(request: NextRequest) {
     const month = monthData as MonthSnapshot;
     const portfolio = (portfolioData ?? {}) as PortfolioSummary;
     const alerts = (taxAlerts ?? []) as TaxAlertRow[];
+    const taskEsc = (taskEscalations ?? []) as { task_id: string; description: string | null; assigned_to: string | null; hours_overdue: number; escalation_level: number; priority: string | null; due_date: string | null }[];
+    if (taskEscErr) console.error("CEO digest task-escalation RPC error:", taskEscErr.message);
 
     // ── Tasks / escalations / approvals ──
     const taskRows = digest.tasks_open.slice(0, 8).map(
@@ -146,6 +151,21 @@ export async function GET(request: NextRequest) {
     const escalationRows = digest.escalations.slice(0, 8).map(
       (e) => `<li style="color:#d97706;font-weight:600">${e.description?.slice(0, 90) ?? "Escalation"} — ${e.exception_type ?? "Exception"} (due ${ukDate(e.due_date)})</li>`
     );
+    // Time-based task escalations (overdue tasks that crossed L3 threshold)
+    const taskEscL3 = taskEsc.filter((t) => t.escalation_level === 3);
+    const taskEscRows: string[] = [];
+    if (taskEscL3.length > 0) {
+      const critical = taskEscL3.filter((t) => t.priority === "Critical");
+      const urgent = taskEscL3.filter((t) => t.priority === "Urgent" || t.priority === "High");
+      const normal = taskEscL3.filter((t) => !["Critical", "Urgent", "High"].includes(t.priority ?? ""));
+      taskEscRows.push(`<li style="color:#991b1b;font-weight:700">${taskEscL3.length} task${taskEscL3.length > 1 ? "s" : ""} at CEO-level escalation (L3)${critical.length > 0 ? ` — ${critical.length} Critical` : ""}${urgent.length > 0 ? `, ${urgent.length} Urgent` : ""}${normal.length > 0 ? `, ${normal.length} Normal` : ""}</li>`);
+      // Show top 5 most overdue
+      taskEscL3.slice(0, 5).forEach((t) => {
+        const days = Math.round(t.hours_overdue / 24);
+        taskEscRows.push(`<li style="color:#dc2626">${(t.description ?? "Untitled").slice(0, 80)} — ${t.assigned_to ?? "unassigned"} (${days}d overdue, ${t.priority ?? "Normal"})</li>`);
+      });
+      if (taskEscL3.length > 5) taskEscRows.push(`<li style="color:#64748b">+ ${taskEscL3.length - 5} more on the Escalations page</li>`);
+    }
     const meetingRows = digest.meeting_approvals.slice(0, 8).map(
       (m) => `<li>${m.meeting_title ?? "Meeting request"} — requested by ${m.requested_by_name ?? "someone"}${m.requested_date ? `, ${ukDate(m.requested_date)}` : ""}</li>`
     );
@@ -206,6 +226,7 @@ export async function GET(request: NextRequest) {
     const summaryLine = `${digest.tasks_open_count} open task${digest.tasks_open_count === 1 ? "" : "s"}` +
       (digest.tasks_overdue_count > 0 ? `, ${digest.tasks_overdue_count} overdue` : "") +
       (digest.escalations.length > 0 ? `, ${digest.escalations.length} escalation${digest.escalations.length > 1 ? "s" : ""}` : "") +
+      (taskEscL3.length > 0 ? `, ${taskEscL3.length} task${taskEscL3.length > 1 ? "s" : ""} at L3` : "") +
       (approvalTotal > 0 ? `, ${approvalTotal} approval${approvalTotal > 1 ? "s" : ""} waiting on you` : "") +
       (ops.machines_down_count > 0 ? `, ${ops.machines_down_count} machine${ops.machines_down_count > 1 ? "s" : ""} down` : "") +
       (alerts.length > 0 ? `, ${alerts.length} tax alert${alerts.length > 1 ? "s" : ""}` : "");
@@ -215,6 +236,7 @@ export async function GET(request: NextRequest) {
       ${section("Open tasks", taskRows, digest.tasks_open_count > 8 ? undefined : "nothing outstanding")}
       ${digest.tasks_open.length > 8 ? `<p style="font-size:12px;color:#64748b">+ ${digest.tasks_open.length - 8} more — see the dashboard</p>` : ""}
       ${section("Escalations", escalationRows)}
+      ${section("Task escalations (overdue → L3)", taskEscRows)}
       ${section("Meeting requests awaiting your approval", meetingRows)}
       ${section("Folderit", folderitRows)}
       ${section("Operations — today", opsRows)}
@@ -224,7 +246,7 @@ export async function GET(request: NextRequest) {
       ${section("Tax deadlines", taxRows)}
     `;
 
-    const urgentCount = digest.tasks_overdue_count + digest.escalations.length + ops.machines_down_count + alerts.filter((a) => a.tier === 2).length;
+    const urgentCount = digest.tasks_overdue_count + digest.escalations.length + taskEscL3.length + ops.machines_down_count + alerts.filter((a) => a.tier === 2).length;
     const subject = urgentCount > 0
       ? `[!] Daily summary — ${urgentCount} need attention`
       : `Daily summary — ${digest.tasks_open_count} open, all on track`;
@@ -245,6 +267,7 @@ export async function GET(request: NextRequest) {
       tasks_open: digest.tasks_open_count,
       tasks_overdue: digest.tasks_overdue_count,
       escalations: digest.escalations.length,
+      task_escalations_l3: taskEscL3.length,
       approvals: approvalTotal,
       machines_down: ops.machines_down_count,
       tax_alerts: alerts.length,

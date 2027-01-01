@@ -106,6 +106,10 @@
     {
       "path": "/api/cron/cctv-alerts",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/notifications/task-escalation",
+      "schedule": "30 4 * * *"
     }
   ]
 }

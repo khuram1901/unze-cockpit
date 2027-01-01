@@ -28,3 +28,8 @@ export const TRIGGER_TASK_COMMENT = "task_comment";
 // notif_task_overdue = true and notify_email = true and has at least one
 // open task whose due_date is in the past.
 export const TRIGGER_TASK_OVERDUE = "task_overdue";
+// Fired daily (9:30am PKT) by the task-escalation cron for each manager/
+// HOD/CEO who has notif_escalations = true. This is a SUMMARY of tasks
+// that have crossed their escalation threshold (L1/L2/L3) — deliberately
+// NOT in DIGEST_COVERED_TRIGGER_TYPES so it always reaches the recipient.
+export const TRIGGER_ESCALATION_SUMMARY = "escalation_summary";
