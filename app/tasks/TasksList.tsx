@@ -469,11 +469,17 @@ export default function TasksList({ currentRole, canSeeAll, canReview, canDelete
       if (subtaskFilter === "none" && total > 0) return false;
     }
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      const matchDesc = t.description.toLowerCase().includes(q);
-      const matchName = (t.assigned_to || "").toLowerCase().includes(q);
-      const matchCode = t.assigned_to_email ? (emailToCode.get(t.assigned_to_email) || "").toLowerCase().includes(q) : false;
-      if (!matchDesc && !matchName && !matchCode) return false;
+      // Keyword search (01/01/2027): split what was typed into words and
+      // require every word to appear somewhere in the task (description,
+      // owner name or employee code), in any order. Before, the whole
+      // phrase had to match exactly as typed.
+      const words = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const haystack = [
+        t.description || "",
+        t.assigned_to || "",
+        t.assigned_to_email ? (emailToCode.get(t.assigned_to_email) || "") : "",
+      ].join(" ").toLowerCase();
+      if (!words.every((w) => haystack.includes(w))) return false;
     }
     return true;
   });
