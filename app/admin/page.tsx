@@ -8,6 +8,7 @@ import { widgetVisible, isAdminTier, isPrivileged, canAccessAdminOps, canAccessV
 import { useUserCtx } from "../lib/useUserCtx";
 import { authFetch, supabase } from "../lib/supabase";
 import { formatDateUK } from "../lib/dateUtils";
+import { buildGeneratorReportHtml, type GenReport } from "./generatorReportHtml";
 import { useMobile } from "../lib/useMobile";
 import DateInput from "../lib/DateInput";
 import {
@@ -885,6 +886,30 @@ export default function AdminDataPage() {
   const [genHistoryMaint, setGenHistoryMaint] = useState<GenMaintRow[]>([]);
   const [loadingGenHistory, setLoadingGenHistory] = useState(false);
 
+  const [genReportRange, setGenReportRange] = useState<"all" | "12" | "6" | "3">("all");
+  const [genReportBusy, setGenReportBusy]   = useState(false);
+
+  // One-page report for a single generator. All numbers come from the
+  // get_generator_report database function; this only opens the page.
+  async function openGenReport(generatorId: string, range: "all" | "12" | "6" | "3" = "all") {
+    setGenReportBusy(true);
+    try {
+      const params = new URLSearchParams({ type: "report", generator_id: generatorId });
+      if (range !== "all") { const d = new Date(); d.setMonth(d.getMonth() - Number(range)); params.set("from", d.toISOString().slice(0, 10)); }
+      const res = await authFetch(`/api/admin/generators?${params.toString()}`);
+      const j = await res.json();
+      if (!res.ok || !j.data) { showToast(j.error ?? "Could not build the report"); return; }
+      const html = buildGeneratorReportHtml(j.data as GenReport);
+      const w = window.open("", "_blank", "width=900,height=1100");
+      if (w) { w.document.write(html); w.document.close(); }
+      else {
+        const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+        const a = document.createElement("a"); a.href = url; a.download = "generator-report.html"; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      }
+    } finally { setGenReportBusy(false); }
+  }
+
   async function openGenHistory(gen: GenHistoryDrawer, tab: "fuel" | "maintenance" = "fuel") {
     setGenHistoryDrawer(gen);
     setGenHistoryTab(tab);
@@ -1476,6 +1501,10 @@ export default function AdminDataPage() {
                       <button onClick={() => openGenHistory({ generator_id: g.id, label: g.label || `${g.kva} kVA`, location: locName, kva: g.kva, model: g.model })}
                         style={{ fontSize: "11px", padding: "2px 7px", borderRadius: "4px", border: `1px solid ${COLOURS.HAIRLINE}`, background: "white", cursor: "pointer", color: COLOURS.SLATE }}>
                         History
+                      </button>
+                      <button disabled={genReportBusy} onClick={() => openGenReport(g.id)}
+                        style={{ fontSize: "11px", padding: "2px 7px", borderRadius: "4px", border: `1px solid ${COLOURS.HAIRLINE}`, background: "white", cursor: "pointer", color: COLOURS.SLATE }}>
+                        Report
                       </button>
                       {ctx && canManageGenerators(ctx) && (
                         <button onClick={() => {
@@ -2771,6 +2800,14 @@ export default function AdminDataPage() {
                     {genHistoryDrawer.location} · {genHistoryDrawer.kva} kVA · {genHistoryDrawer.model}
                   </p>
                 </div>
+                <select value={genReportRange} onChange={e => setGenReportRange(e.target.value as "all" | "12" | "6" | "3")}
+                  style={{ fontSize: "11px", padding: "4px 6px", borderRadius: "6px", border: `1px solid ${COLOURS.HAIRLINE}`, color: COLOURS.SLATE, marginLeft: "auto", marginRight: "6px" }}>
+                  <option value="all">All time</option><option value="12">Last 12 months</option><option value="6">Last 6 months</option><option value="3">Last 3 months</option>
+                </select>
+                <button disabled={genReportBusy} onClick={() => openGenReport(genHistoryDrawer.generator_id, genReportRange)}
+                  style={{ fontSize: "12px", fontWeight: 600, padding: "6px 12px", borderRadius: "8px", border: "none", background: COLOURS.NAVY, color: "white", cursor: genReportBusy ? "default" : "pointer", opacity: genReportBusy ? 0.6 : 1, marginRight: "8px" }}>
+                  {genReportBusy ? "Building…" : "Download report"}
+                </button>
                 <button onClick={() => setGenHistoryDrawer(null)}
                   style={{ background: "none", border: "none", fontSize: "20px", cursor: "pointer", color: COLOURS.SLATE, lineHeight: 1, padding: "2px 4px" }}>
                   ×

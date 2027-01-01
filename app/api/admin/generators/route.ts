@@ -139,6 +139,21 @@ export async function GET(request: NextRequest) {
     return Response.json({ data: data ?? [] });
   }
 
+  // ── report: one-page report for a single generator (migration 315) ───────
+  if (type === "report") {
+    if (!(await isAdmin(auth.email, request))) return Response.json({ error: "Admin access required" }, { status: 403 });
+    const generator_id = searchParams.get("generator_id");
+    if (!generator_id) return Response.json({ error: "generator_id required" }, { status: 400 });
+    // user-context client: the RPC checks is_generator_admin() from the caller's JWT
+    const { data, error } = await createUserClient(request).rpc("get_generator_report", {
+      p_generator_id: generator_id,
+      p_date_from:    searchParams.get("from") || null,
+      p_date_to:      searchParams.get("to")   || null,
+    });
+    if (error) return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ data });
+  }
+
   // ── report_fleet: per-generator aggregates for the Report tab ────────────
   if (type === "report_fleet") {
     const { data, error } = await sb.rpc("get_generator_report_fleet", {
