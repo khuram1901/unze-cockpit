@@ -171,6 +171,15 @@ export default function AuthWrapper({
         router.push("/login");
         return;
       }
+      // Enrolled in an authenticator app but only passed the password step
+      // (aal1)? Send them to the code box — never show the app on aal1.
+      {
+        const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+          router.push("/login?mfa=1");
+          return;
+        }
+      }
       const user = session.user;
       setEmail(user.email ?? null);
       // Parallelise member lookup + permissions — cuts one sequential round-trip

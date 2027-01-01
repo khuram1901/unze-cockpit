@@ -71,6 +71,15 @@ export default function AuthCallbackPage() {
         return;
       }
 
+      // Enrolled users must pass the authenticator-app step too: Google alone
+      // only gives an aal1 session. The login page shows the code box.
+      const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+        try { localStorage.setItem("unze:keep-signed-in", "true"); } catch { /* private mode */ }
+        router.replace("/login?mfa=1");
+        return;
+      }
+
       // Google sign-in has no "Keep me signed in" checkbox, so we set it
       // automatically — Google sessions are already long-lived and users
       // signing in via Google expect to stay logged in.

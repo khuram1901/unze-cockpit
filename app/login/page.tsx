@@ -77,6 +77,10 @@ function LoginPageInner() {
   });
   const [loading, setLoading] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  // Two-step sign-in: set once the password (or Google) step succeeded but the
+  // account has an authenticator app, so the session is still only "aal1".
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
 
   const greeting = useMemo(() => getGreeting(), []);
 
@@ -92,6 +96,35 @@ function LoginPageInner() {
       setActive((current) => (current + 1) % SLIDES.length);
     }, 4000);
     return () => clearInterval(timer);
+  }, []);
+
+  // Has this session still to pass the authenticator-app step? Users with a
+  // verified factor get an "aal1" session from the password alone; the app
+  // must not treat that as signed in until the code has been checked.
+  async function mfaRequired(): Promise<boolean> {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const { data: f } = await supabase.auth.mfa.listFactors();
+      const factor = f?.totp?.[0]; // listFactors().totp holds verified factors only
+      if (factor) {
+        setMfaFactorId(factor.id);
+        setMfaCode("");
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Returning from Google sign-in or from a page that found an aal1 session
+  // for an enrolled user: go straight to the code step.
+  useEffect(() => {
+    if (searchParams.get("mfa") !== "1") return;
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      if (!(await mfaRequired())) router.replace("/welcome");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -116,11 +149,55 @@ function LoginPageInner() {
       }
     } catch { /* private mode */ }
 
+    if (await mfaRequired()) {
+      setLoading(false);
+      return;
+    }
+
+    await finishLogin(email, signInData?.user?.app_metadata?.store_user === true);
+  }
+
+  async function handleVerifyMfa(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaFactorId || mfaCode.trim().length < 6) return;
+    setLoading(true);
+    setMessage("");
+    const { data: challenge, error: cErr } = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
+    if (cErr || !challenge) {
+      setLoading(false);
+      setMessage("Error: " + (cErr?.message ?? "Could not start the check. Please try again."));
+      return;
+    }
+    const { error: vErr } = await supabase.auth.mfa.verify({
+      factorId: mfaFactorId,
+      challengeId: challenge.id,
+      code: mfaCode.trim(),
+    });
+    if (vErr) {
+      setLoading(false);
+      setMessage("Error: That code didn't work. Check the code in your authenticator app and try again.");
+      setMfaCode("");
+      return;
+    }
+    const { data: { session } } = await supabase.auth.getSession();
+    const userEmail = session?.user?.email ?? email;
+    await finishLogin(userEmail, session?.user?.app_metadata?.store_user === true);
+  }
+
+  async function cancelMfa() {
+    await supabase.auth.signOut();
+    setMfaFactorId(null);
+    setMfaCode("");
+    setPassword("");
+    setMessage("");
+    setLoading(false);
+  }
+
+  // Everything that used to follow a successful password sign-in.
+  async function finishLogin(userEmail: string, storeUserFlag: boolean) {
     // Store users (store###@unze.co.uk) are not in the members table --
     // detect them early and send them directly to the daily-sales page.
-    const isStoreUser =
-      signInData?.user?.app_metadata?.store_user === true ||
-      /^store\d{3}@/i.test(email);
+    const isStoreUser = storeUserFlag || /^store\d{3}@/i.test(userEmail);
     if (isStoreUser) {
       router.push("/daily-sales");
       return;
@@ -134,7 +211,7 @@ function LoginPageInner() {
     const { data: member } = await supabase
       .from("members")
       .select("role, department")
-      .eq("email", email)
+      .eq("email", userEmail)
       .maybeSingle();
 
     // Found during the 15 Jul 2026 audit: Google sign-in (app/auth/callback)
@@ -144,6 +221,7 @@ function LoginPageInner() {
     // Now matches the same rule Google sign-in already enforces.
     if (!member) {
       await supabase.auth.signOut();
+      setMfaFactorId(null);
       setLoading(false);
       setMessage("Error: This account isn't registered. Contact your Unze Group administrator.");
       return;
@@ -152,13 +230,13 @@ function LoginPageInner() {
     // Check if this is a daily-entry-only user (no broader app access)
     const permData = await loadMyPermissions();
     const overrides = (permData as PermOverrides | null);
-    const ctx = { email, role: member.role ?? null, department: member.department ?? null, company: null, overrides, widgetOverrides: null };
+    const ctx = { email: userEmail, role: member.role ?? null, department: member.department ?? null, company: null, overrides, widgetOverrides: null };
     if (isDailyEntryOnly(ctx)) {
       router.push("/daily-entry");
       return;
     }
 
-    router.push(getLandingRoute(member, email));
+    router.push(getLandingRoute(member, userEmail));
   }
 
   const slide = SLIDES[active];
@@ -316,6 +394,72 @@ function LoginPageInner() {
         Your operations dashboard — cash, receivables, production, and everything else, in one place.
       </p>
 
+      {mfaFactorId ? (
+        <form onSubmit={handleVerifyMfa}>
+          <p style={{ fontSize: "13px", color: COLOURS.SLATE, lineHeight: 1.5, margin: "0 0 16px" }}>
+            Enter the 6-digit code from your authenticator app to finish signing in.
+          </p>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            maxLength={6}
+            value={mfaCode}
+            onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ""))}
+            placeholder="123456"
+            style={{
+              width: "100%",
+              padding: "12px",
+              fontSize: "20px",
+              letterSpacing: "0.3em",
+              textAlign: "center",
+              border: `0.5px solid ${COLOURS.HAIRLINE}`,
+              borderRadius: RADII.SM,
+              marginBottom: "16px",
+              boxSizing: "border-box",
+            }}
+          />
+          <button
+            type="submit"
+            disabled={loading || mfaCode.length < 6}
+            style={{
+              width: "100%",
+              padding: "11px",
+              backgroundColor: "#0D1117",
+              color: "#ffffff",
+              border: "none",
+              borderRadius: RADII.SM,
+              fontSize: "13px",
+              fontWeight: 500,
+              cursor: loading ? "wait" : "pointer",
+              opacity: loading || mfaCode.length < 6 ? 0.7 : 1,
+            }}
+          >
+            {loading ? "Checking…" : "Verify and sign in"}
+          </button>
+          <button
+            type="button"
+            onClick={cancelMfa}
+            style={{ width: "100%", marginTop: "10px", padding: "8px", background: "none", border: "none", fontSize: "12px", color: COLOURS.SLATE, cursor: "pointer" }}
+          >
+            Use a different account
+          </button>
+          {message && (
+            <div style={{
+              marginTop: "16px",
+              padding: "10px 14px",
+              borderRadius: RADII.SM,
+              fontSize: "13px",
+              backgroundColor: COLOURS.DANGER_SOFT,
+              color: COLOURS.RED,
+            }}>
+              {message}
+            </div>
+          )}
+        </form>
+      ) : (
+      <>
       <form onSubmit={handleSubmit}>
         {/* Email */}
         <div style={{ marginBottom: "16px" }}>
@@ -561,6 +705,8 @@ function LoginPageInner() {
           Single Sign-On (SSO)
         </button>
       </div>
+      </>
+      )}
 
       {/* Footer note */}
       <div style={{
