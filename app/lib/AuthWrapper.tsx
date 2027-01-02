@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, createContext } from "react";
-import { supabase, loadMyPermissions, loadMyWidgetOverrides, ensureFreshSession, pendingSessionRefresh, clearPermissionCaches } from "./supabase";
+import { supabase, authFetch, loadMyPermissions, loadMyWidgetOverrides, ensureFreshSession, pendingSessionRefresh, clearPermissionCaches } from "./supabase";
 import { useRouter, usePathname } from "next/navigation";
 import SidebarLayout from "./SidebarLayout";
 import ChatPanel from "./ChatPanel";
@@ -61,6 +61,7 @@ export default function AuthWrapper({
   const [chatOpen, setChatOpen] = useState(false);
   const [commentsInboxOpen, setCommentsInboxOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
+  const daysOffRef = useRef({ at: 0, count: 0 });
   const searchCacheRef = useRef<{
     tasks: { id: string; description: string; assigned_to: string | null; status: string }[];
     members: { name: string | null; email: string | null; role: string; department: string | null }[];
@@ -169,6 +170,11 @@ export default function AuthWrapper({
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) {
         router.push("/login");
+        return;
+      }
+      // One-page domestic-staff login: never load the app shell for it.
+      if (session.user.app_metadata?.domestic_staff === true) {
+        router.replace("/days-off");
         return;
       }
       // Enrolled in an authenticator app but only passed the password step
@@ -337,6 +343,17 @@ export default function AuthWrapper({
     if (isAdmin && counts.pending_minutes_count > 0) items.push({ label: "Minutes pending", count: counts.pending_minutes_count, href: "/meetings" });
     if (counts.chat_unread_count > 0) items.push({ label: "Unread messages", count: counts.chat_unread_count, href: "#", action: () => setChatOpen(true) });
     if (counts.unread_comments_count > 0) items.push({ label: "New task comments", count: counts.unread_comments_count, href: "#", action: () => setCommentsInboxOpen(true) });
+
+    // Days-off requests waiting for a decision (Akhlaq, Asad, Sunaina). Checked at most once a minute.
+    if (userCtx?.widgetOverrides?.["admin_ops.domestic_staff"] === true) {
+      const last = daysOffRef.current;
+      if (Date.now() - last.at > 60_000) {
+        const res = await authFetch("/api/domestic-staff?view=waiting").catch(() => null);
+        const body = res?.ok ? await res.json().catch(() => null) : null;
+        daysOffRef.current = { at: Date.now(), count: typeof body?.data === "number" ? body.data : last.count };
+      }
+      if (daysOffRef.current.count > 0) items.push({ label: "Days-off requests waiting", count: daysOffRef.current.count, href: "/admin?tab=domestic_staff" });
+    }
 
     setNotifItems(items);
     setNotifCount(items.reduce((s, i) => s + i.count, 0));

@@ -224,6 +224,14 @@ This file records every approved decision: store mapping, formulas, access rules
 - `cctv_access()` and `canSeeCctv` / `canEnterCctv` / `canFixCctv` in `app/lib/permissions.ts` must agree.
 - Never test on a real site: use a TEST site (`cctv_locations.is_test`), which emails Resend's test inbox only. Delete it after.
 
+## Domestic Staff project
+
+**Before touching the Domestic Staff tab or `/days-off`, read `docs/admin-operations/DECISIONS.md`.** It records the allowance, clash and override rules, who can do what, and the database objects (`domestic_staff*`, `ds_*`, migrations 326–326c).
+- All rules and balances are in Postgres (`ds_*` functions, service role only). The app only displays. `ds_access()` and `canSeeDomesticStaff()` must agree.
+- Two people are never off on the same day, and nobody can override that.
+- Staff logins (`app_metadata.domestic_staff`) can open `/days-off` only. **Never drop `public.api_gate()`**: it runs before every database request.
+- Test only with `is_test` people through the test accounts. Delete them after.
+
 ---
 
 ## graphify

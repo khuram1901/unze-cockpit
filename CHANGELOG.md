@@ -4,6 +4,12 @@ Most recent entry at the top. **Append-only — never delete or edit old entries
 
 ---
 
+## v4.20.0 — 2027-01-02
+
+**Domestic Staff:** new last tab in Admin Operations (calendar, balances, approvals, overrides, opening balances, staff logins, history, print) and a one-page English/Urdu staff login at `/days-off`. 4 days a month, one person off at a time with a gap between people, enforced in the database. Staff logins are refused by every other page, API and the database. Asad Maqsood given Admin Operations except Payments. Migrations 326, 326b, 326c. Rules: `docs/admin-operations/DECISIONS.md`. Rollback: `dpl_AQ6m67FMroAQh3Q5FaF9hUHT4NB3` (commit 08bf901).
+
+---
+
 ## v4.19.0 — 2027-01-01
 
 **Generators:** standard L/hr per generator with variance on every refill; maintenance "Work carried out" column; one-page per-generator report (fuel efficiency, maintenance by area, "Other" work, analysis flags); over-standard flag tightened from 30% to 10%; Add Generator lists all active locations; LDS Mall added as a branch (IFPL). Migrations 313, 314, 315. Rollback: previous production deployment before commit 8efabbd.

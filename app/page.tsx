@@ -15,6 +15,7 @@ export default function RootPage() {
         // Fast path: store users are identified by app_metadata flag.
         // This avoids a DB lookup for accounts that aren't in the members table.
         const appMeta = user.app_metadata ?? {};
+        if (appMeta.domestic_staff === true) { router.replace("/days-off"); return; }
         if (appMeta.store_user === true) {
           // Redirect to change-password if not yet set; otherwise to daily-sales
           router.replace(

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Source_Sans_3, Inter, Inter_Tight, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import ThemeProvider from "./lib/ThemeProvider";
+import DomesticStaffFence from "./lib/DomesticStaffFence";
 
 const sourceSans = Source_Sans_3({
   variable: "--font-source-sans",
@@ -67,6 +68,7 @@ export default function RootLayout({
           margin: 0,
         }}
       >
+        <DomesticStaffFence />
         <ThemeProvider>
           {children}
         </ThemeProvider>

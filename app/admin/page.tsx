@@ -4,7 +4,8 @@ import { useEffect, useState, useRef, Fragment } from "react";
 import AuthWrapper from "../lib/AuthWrapper";
 import { useRequireCapability } from "../lib/useRouteGuard";
 import LegalCases from "./LegalCases";
-import { widgetVisible, isAdminTier, isPrivileged, canAccessAdminOps, canAccessVisitorEntry, canManageGenerators } from "../lib/permissions";
+import DomesticStaffTab from "./DomesticStaffTab";
+import { widgetVisible, isAdminTier, isPrivileged, canAccessAdminOps, canAccessVisitorEntry, canManageGenerators, canSeeDomesticStaff } from "../lib/permissions";
 import { useUserCtx } from "../lib/useUserCtx";
 import { authFetch, supabase } from "../lib/supabase";
 import { formatDateUK } from "../lib/dateUtils";
@@ -80,7 +81,7 @@ type UtilityLocation = {
   months: { month: number; total_bill: number | null; meters_read: number }[] | null;
 };
 
-type TabId = "registrations" | "payments" | "compliance" | "documents" | "operations" | "legal" | "visitors" | "generators";
+type TabId = "registrations" | "payments" | "compliance" | "documents" | "operations" | "legal" | "visitors" | "generators" | "domestic_staff";
 
 // ── Generator types ───────────────────────────────────────────────────
 type GenTabView = "diesel" | "maintenance" | "master" | "analytics" | "report";
@@ -217,7 +218,7 @@ export default function AdminDataPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const t = params.get("tab") as TabId | null;
-    if (t && (["registrations","payments","compliance","documents","operations","legal"] as string[]).includes(t)) {
+    if (t && (["registrations","payments","compliance","documents","operations","legal","domestic_staff"] as string[]).includes(t)) {
       setActiveTab(t);
     }
   }, []);
@@ -3124,11 +3125,14 @@ export default function AdminDataPage() {
     { id: "operations",    label: "Operations",    widgetKey: "admin_ops.operations" },
     { id: "generators",    label: "Generators",    widgetKey: "admin_ops.generators" },
     { id: "visitors",      label: "Visitors",      widgetKey: "admin_ops.visitors" },
+    { id: "domestic_staff", label: "Domestic Staff", widgetKey: "admin_ops.domestic_staff" },
   ];
+  // Domestic Staff is off unless given (every other tab defaults to on).
+  const tabOn = (t: { id: TabId; widgetKey: string }) => t.id === "domestic_staff" ? !!ctx && canSeeDomesticStaff(ctx) : wv(t.widgetKey);
   // Only show tabs that are widget-visible for this user.
-  const TABS = isVisitorOnly
-    ? ALL_TABS.filter((t) => t.id === "visitors")
-    : ALL_TABS.filter((t) => wv(t.widgetKey));
+  const TABS = ctx && !canAccessAdminOps(ctx)
+    ? ALL_TABS.filter((t) => (t.id === "visitors" && isVisitorOnly) || (t.id === "domestic_staff" && tabOn(t)))
+    : ALL_TABS.filter(tabOn);
   // If the current activeTab was hidden, jump to the first visible one.
   const safeActiveTab: TabId = TABS.some((t) => t.id === activeTab) ? activeTab : (TABS[0]?.id ?? "registrations");
 
@@ -6261,6 +6265,8 @@ export default function AdminDataPage() {
         {safeActiveTab === "visitors" && renderVisitorsTab()}
 
         {safeActiveTab === "generators" && renderGeneratorsTab()}
+
+        {safeActiveTab === "domestic_staff" && TABS.length > 0 && <DomesticStaffTab />}
 
         {safeActiveTab === "operations" && (
           <div>

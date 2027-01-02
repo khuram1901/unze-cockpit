@@ -14,6 +14,9 @@
  *    Every other /api/* route returns 403, including genuine cron/webhook
  *    routes — store accounts have no business calling those.
  *
+ * 3. Domestic-staff fence (app_metadata.domestic_staff === true)
+ *    These logins may only call /api/days-off. Every other /api/* returns 403.
+ *
  * Token extraction: we try both the Authorization: Bearer header AND the
  * Supabase session cookie (for browser requests that omit the header).
  * The Supabase JS client on the browser sends the session via localStorage /
@@ -38,8 +41,10 @@ const SUPABASE_PROJECT_REF = "ffwdubfkcaoiyohscael";
 
 interface JwtPayload {
   email?: string;
+  amr?: { method?: string }[];
   app_metadata?: {
     store_user?: boolean;
+    domestic_staff?: boolean;
     must_change_password?: boolean;
     [key: string]: unknown;
   };
@@ -121,6 +126,20 @@ export function middleware(req: NextRequest) {
 
   const email = payload.email ?? null;
   const appMeta = payload.app_metadata ?? {};
+
+  // ── Domestic-staff fence ───────────────────────────────────────────────────
+  // One page only (/days-off). Every other API answers 403. The database refuses
+  // these logins too (supabase/326b). A temporary password must be changed first;
+  // signing in with Google skips that, as no temporary password was used.
+  if (appMeta.domestic_staff === true) {
+    if (pathname === "/api/auth/change-password") return NextResponse.next();
+    const viaGoogle = (payload.amr ?? []).some((a) => a.method === "oauth");
+    if (appMeta.must_change_password === true && !viaGoogle) {
+      return NextResponse.json({ error: "password_change_required" }, { status: 403 });
+    }
+    if (pathname === "/api/days-off") return NextResponse.next();
+    return NextResponse.json({ error: "Forbidden: this login can only use the days-off page" }, { status: 403 });
+  }
 
   // Determine if this is a store user — either by email pattern or app_metadata flag
   const isStoreUser =

@@ -807,9 +807,18 @@ export function canAccessVisitorEntry(u: UserCtx): boolean {
   return isAdminTier(u) || widgetVisible(u, "admin_ops.visitor_entry", false);
 }
 
-/** Admin Operations page: full admin_ops users OR visitor-entry-only reception staff. */
+// ── Domestic Staff tab ────────────────────────────────────────────
+// Khuram, plus whoever has the toggle. Not given by role (so not Kamran by default).
+// Mirrors ds_access() in supabase/326 — the database is what enforces it; keep the two in sync.
+export function canSeeDomesticStaff(u: UserCtx): boolean {
+  const e = lc(u.email);
+  return e === CEO_EMAIL || e === ADMIN_EMAIL || (e === "test.ceo@unze.co.uk" && u.role === "Admin")
+    || widgetVisible(u, "admin_ops.domestic_staff", false) || widgetVisible(u, "admin_ops.domestic_staff_manage", false);
+}
+
+/** Admin Operations page: full admin_ops users, visitor-entry-only reception staff, or Domestic Staff only. */
 export function canAccessAdminPage(u: UserCtx): boolean {
-  return canAccessAdminOps(u) || canAccessVisitorEntry(u);
+  return canAccessAdminOps(u) || canAccessVisitorEntry(u) || canSeeDomesticStaff(u);
 }
 
 // ── Admin Entry (fuel, solar, utility, maintenance — mobile form) ─

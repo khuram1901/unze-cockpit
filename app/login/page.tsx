@@ -219,6 +219,13 @@ function LoginPageInner() {
       return;
     }
 
+    // Domestic staff (one page only) are not in the members table either.
+    const { data: { session: signedIn } } = await supabase.auth.getSession();
+    if (signedIn?.user?.app_metadata?.domestic_staff === true) {
+      router.push("/days-off");
+      return;
+    }
+
     // Session is persisted via Supabase's own localStorage mechanism.
     // Supabase JS v2 re-reads from storage on every getSession() call, so
     // manually removing the key immediately breaks auth for the current tab.

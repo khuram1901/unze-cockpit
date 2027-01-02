@@ -136,6 +136,9 @@ export const WIDGET_REGISTRY: WidgetDef[] = [
   { key: "admin_ops.generators",       label: "Generators tab",     page: "Admin Operations", tip: "Generator fleet — diesel log, maintenance records, analytics and master settings" },
   { key: "admin_ops.generators_entry", label: "Generator Entry form", page: "Admin Operations", tip: "Fuel and maintenance data entry form on /daily-entry — off by default; turn on to grant a staff member logging access" },
 
+  { key: "admin_ops.domestic_staff",        label: "Domestic Staff tab",              page: "Admin Operations", tip: "See household staff days off and make bookings, which then need approval. Off by default" },
+  { key: "admin_ops.domestic_staff_manage", label: "Domestic Staff: approve & override", page: "Admin Operations", tip: "Approve, reject and override bookings, change opening balances, and manage staff logins. Off by default" },
+
   // ── Banking (app/banking/page.tsx) ───────────────────────────────────
   { key: "banking.eobi_ss",    label: "EOBI & SS Payments tab",  page: "Banking", tip: "Monthly EOBI and Social Security payment tracking across all entities" },
   { key: "banking.cash_sheet", label: "Cash Sheets tab",         page: "Banking", tip: "Bank cash sheet uploads, PDF parsing and transaction drill-down" },

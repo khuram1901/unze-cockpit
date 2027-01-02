@@ -100,8 +100,8 @@ export default function ChangePasswordPage() {
         return;
       }
 
-      // Fresh JWT — redirect to daily-sales
-      router.replace("/daily-sales");
+      // Fresh JWT — on to the user's own page
+      router.replace(session.user.app_metadata?.domestic_staff === true ? "/days-off" : "/daily-sales");
     } catch (err) {
       setError(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {

@@ -57,6 +57,12 @@ export default function AuthCallbackPage() {
         return;
       }
 
+      // Domestic staff are not in the members table: straight to their one page.
+      if (session.user.app_metadata?.domestic_staff === true) {
+        router.replace("/days-off");
+        return;
+      }
+
       const { data: memberData } = await supabase
         .from("members")
         .select("role, department")
