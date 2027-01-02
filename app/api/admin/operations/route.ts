@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { createServiceClient } from "../../../lib/supabase-server";
 import { requireAuth } from "../../../lib/api-auth";
+import { hasAdminOpsAccess } from "../../../lib/admin-ops-access";
 
 // Fiscal year start year: if current month >= July, return this year; else last year.
 // e.g. in March 2026 → 2025 (FY 2025-26); in September 2026 → 2026 (FY 2026-27).
@@ -14,6 +15,9 @@ function currentFyStart(): number {
 export async function GET(request: NextRequest) {
   const auth = await requireAuth(request);
   if (auth instanceof Response) return auth;
+  if (!(await hasAdminOpsAccess(auth.email))) {
+    return Response.json({ error: "Not authorised" }, { status: 403 });
+  }
 
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type");

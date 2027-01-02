@@ -8,7 +8,7 @@ import { reconcile, matchBankPositionToCashFlow } from "../../../lib/pdf-parsers
 import { archiveSourceDocument } from "../../../lib/document-archive";
 import { UTPL_COMPANY_ID, IFPL_COMPANY_ID, GOOGLE_INTEGRATION_EMAIL as TARGET_EMAIL, FINANCE_AUTO_CASH_SHEET_IMPORT } from "../../../lib/constants";
 
-export async function GET(request: NextRequest) {
+async function runCheckDrive(request: NextRequest): Promise<Response> {
   const authHeader = request.headers.get("authorization");
   if (!process.env.CRON_SECRET || authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
     return Response.json({ error: "Unauthorised" }, { status: 401 });
@@ -223,4 +223,17 @@ export async function GET(request: NextRequest) {
     groupsProcessed: groups.size,
     results,
   });
+}
+
+// GET wrapper (02/01/2027): when Google refused the connection, the uncaught
+// error object carried the full token request — including the Google refresh
+// token — and Vercel printed all of it in the logs. Log the message only.
+export async function GET(request: NextRequest) {
+  try {
+    return await runCheckDrive(request);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    console.error("Drive check-drive error:", message);
+    return Response.json({ error: message }, { status: 500 });
+  }
 }

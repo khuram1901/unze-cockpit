@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
         .select("id")
         .eq("trigger_type", TRIGGER_TASK_OVERDUE)
         .eq("recipient_email", email)
-        .gte("sent_at", `${today}T00:00:00Z`)
+        .gte("created_at", `${today}T00:00:00+05:00`)
         .maybeSingle();
 
       if (existing) { skipped++; continue; }

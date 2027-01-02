@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
         .select("id")
         .eq("trigger_type", TRIGGER_ESCALATION_SUMMARY)
         .eq("recipient_email", member.email)
-        .gte("sent_at", `${today}T00:00:00Z`)
+        .gte("created_at", `${today}T00:00:00+05:00`)
         .maybeSingle();
 
       if (existing) { skipped++; continue; }
